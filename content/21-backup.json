@@ -1,0 +1,77 @@
+{
+  "id": "backup",
+  "title": "Backup & Recovery",
+  "icon": "archive",
+  "level": "Intermediate",
+  "summary": "3-2-1, tar and rsync, LVM snapshots, and the only test that counts: an actual restore.",
+  "learn": [
+    {
+      "t": "3-2-1 and the two numbers that define a backup",
+      "d": "The 3-2-1 rule: three copies of the data, on two different media, with one copy off site. RPO is how much data you can afford to lose (how often you back up), and RTO is how long a restore may take. A backup nobody has restored is a hope, not a backup, so the restore test is part of the job.",
+      "b": {"cols": ["Term", "Question it answers"], "rows": [["3-2-1", "How many copies, on what, where"], ["RPO", "How much data may be lost"], ["RTO", "How fast must it be back"], ["Restore test", "Does the backup actually work"]]},
+      "ex": "$ ls -lh /backup/daily/ | tail -3",
+      "o": "-rw-r--r-- 1 root root 412M Dec 27 02:00 etc-2026-12-27.tar.gz\n-rw-r--r-- 1 root root 415M Dec 28 02:00 etc-2026-12-28.tar.gz",
+      "h": "Backup ka matlab sirf copy nahi. Teen copy, do media, ek bahar. Aur restore karke dekho, warna backup hone ka bharosa mat karo."
+    },
+    {
+      "t": "tar and rsync for real backups",
+      "d": "tar is good for a point-in-time archive of config and small data: tar -czf with a dated file name. rsync is good for repeated syncs because it transfers only changes: -a keeps permissions and links, -v verbose, -z compress, --delete removes files on the destination that no longer exist on the source. Use --dry-run first with --delete, every time.",
+      "b": {"cols": ["Flag", "Meaning"], "rows": [["-a", "Archive mode: permissions, links, times"], ["-v", "Show what is being copied"], ["-z", "Compress in transit"], ["--delete", "Make destination match source"], ["--dry-run", "Show what would happen, change nothing"]]},
+      "ex": "$ rsync -avz --delete /var/www/site/ /backup/site/",
+      "o": "sending incremental file list\nindex.html\nassets/app.css\n\nsent 4,212 bytes  received 35 bytes  2,831.33 bytes/sec",
+      "h": "rsync --delete matlab destination bilkul source jaisa ho jayega, jo wahan extra hai wo delete. Pehle --dry-run se dekho, phir chalao."
+    },
+    {
+      "t": "Snapshots and database dumps",
+      "d": "An LVM snapshot captures a filesystem at a moment in time without stopping the service, which gives you a consistent copy to back up from. Databases need their own consistent export: mysqldump --single-transaction for MySQL, pg_dump for PostgreSQL. Copying a live database file with cp or tar usually gives a corrupt backup.",
+      "b": {"cols": ["Task", "Command"], "rows": [["Create snapshot", "lvcreate -L 5G -s -n snap /dev/vg0/lv_data"], ["Mount snapshot", "mount /dev/vg0/snap /mnt/snap"], ["MySQL dump", "mysqldump --single-transaction db > db.sql"], ["PostgreSQL dump", "pg_dump dbname > db.sql"]]},
+      "ex": "$ lvcreate -L 5G -s -n lv_data_snap /dev/vg_data/lv_data",
+      "o": "Logical volume \"lv_data_snap\" created.",
+      "h": "Snapshot se ek second ka consistent copy mil jata hai. Database ko dump se backup karo, seedha file copy karne se corrupt backup banta hai."
+    },
+    {
+      "t": "What to back up, and how to restore",
+      "d": "Back up /etc, /home, application data, database dumps, web roots and the list of installed packages. Keep the restore procedure written down and short: boot from a live system, recreate partitions and LVM, restore the archive, reinstall packages, restore /etc, then fix the bootloader and fstab. Practise it once on a test VM.",
+      "b": {"cols": ["What", "Why"], "rows": [["/etc", "Configuration, fstab, sshd_config"], ["/var/www and app dirs", "Application code and uploads"], ["Database dumps", "Consistent data export"], ["Package list", "dpkg --get-selections or dnf repoquery"], ["Restore notes", "Steps you will forget at 2 AM"]]},
+      "ex": "$ dpkg --get-selections > /backup/packages.txt\n$ tar -tzf /backup/etc-2026-12-28.tar.gz | head -3",
+      "o": "etc/\netc/passwd\netc/shadow",
+      "h": "Sirf data ka backup kaafi nahi. /etc aur package list bhi chahiye, warna naye server par wahi setup dobara banana padta hai."
+    }
+  ],
+  "commands": [
+    {"c": "tar -czf /backup/etc-$(date +%F).tar.gz /etc", "w": "Creates a dated compressed archive of a directory.", "e": "tar -czf /backup/etc-$(date +%F).tar.gz /etc", "y": "Config ka point-in-time backup, sabse zaruri cheez."},
+    {"c": "tar -xzf backup.tar.gz -C /restore", "w": "Extracts an archive into a chosen directory.", "e": "tar -xzf /backup/etc-2026-12-28.tar.gz -C /restore", "y": "Restore karte waqt, taaki live /etc par seedha overwrite na ho."},
+    {"c": "rsync -avz --delete src/ dst/", "w": "Synchronizes a directory so the destination matches the source.", "e": "rsync -avz --delete /var/www/site/ /backup/site/", "y": "Repeated backups ke liye, sirf changes transfer hote hain."},
+    {"c": "rsync -avz --dry-run --delete src/ dst/", "w": "Shows what rsync would change without doing it.", "e": "rsync -avzn --delete /var/www/site/ /backup/site/", "y": "--delete ke saath hamesha pehle dry run karo."},
+    {"c": "dd if=/dev/sda of=/backup/sda.img bs=4M status=progress", "w": "Copies a whole disk byte for byte.", "e": "dd if=/dev/sda of=/backup/sda.img bs=4M status=progress", "y": "Bare metal image ke liye; bade disk par time aur space chahiye."},
+    {"c": "lvcreate -L 5G -s -n snap /dev/vg0/lv_data", "w": "Creates an LVM snapshot of a logical volume.", "e": "lvcreate -L 5G -s -n lv_data_snap /dev/vg_data/lv_data", "y": "Live filesystem ka consistent copy lene ke liye."},
+    {"c": "mysqldump --single-transaction db > db.sql", "w": "Exports a MySQL database consistently without locking tables.", "e": "mysqldump --single-transaction appdb > /backup/appdb-$(date +%F).sql", "y": "Database backup ke liye, file copy se ye safe hai."},
+    {"c": "pg_dump dbname > db.sql", "w": "Exports a PostgreSQL database as SQL.", "e": "pg_dump -U postgres appdb > /backup/appdb.sql", "y": "PostgreSQL backup ka standard tarika."},
+    {"c": "sha256sum backup.tar.gz", "w": "Prints a checksum to verify a backup later.", "e": "sha256sum /backup/etc-2026-12-28.tar.gz > /backup/etc.sha256", "y": "Restore se pehle file sahi hai ya corrupt, ye check karne ke liye."},
+    {"c": "tar -tzf backup.tar.gz", "w": "Lists an archive's contents without extracting.", "e": "tar -tzf /backup/etc-2026-12-28.tar.gz | wc -l", "y": "Backup khaali ya aadha to nahi, ye confirm karne ke liye."}
+  ],
+  "qa": [
+    {"q": "What is the 3-2-1 backup rule?", "a": "Three copies of the data, on two different types of media, with one copy off site. It protects against disk failure, against a mistake or ransomware on the local system, and against losing the whole site.", "lv": "Basic"},
+    {"q": "What are RPO and RTO?", "a": "RPO (recovery point objective) is how much data you can afford to lose, which sets how often you back up. RTO (recovery time objective) is how quickly the service must be back, which sets how fast the restore method must be.", "lv": "Intermediate"},
+    {"q": "How do you back up a live MySQL database safely?", "a": "mysqldump --single-transaction, which takes a consistent snapshot inside a transaction without locking the tables for MyISAM-style reads. Copying the raw data files of a running database with cp or tar usually produces an inconsistent backup.", "lv": "Advanced"},
+    {"q": "What does rsync --delete do and why is it risky?", "a": "It deletes files at the destination that do not exist at the source, so the destination becomes an exact mirror. If the source path is wrong or the source is unmounted, it can wipe the backup. Always run with --dry-run first and check the paths.", "lv": "Intermediate"},
+    {"q": "What is an LVM snapshot and what is its limitation?", "a": "A snapshot is a point-in-time copy that stores only changed blocks, so it is instant and space-efficient. Its limit is space: when the snapshot volume fills up with changes, the snapshot becomes invalid, so size it for the write rate and the backup window.", "lv": "Advanced"},
+    {"q": "How do you verify that a backup is usable?", "a": "List the archive with tar -tzf, check the checksum with sha256sum against the stored value, and restore it to a test directory or VM and actually start the service. A backup that has never been restored is unverified.", "lv": "Intermediate"},
+    {"q": "Which files must be in a server backup besides application data?", "a": "/etc for configuration, /home, the web or application directories, database dumps, the installed package list, and any cron jobs or systemd units you added. Together they let you rebuild the server rather than just the data.", "lv": "Intermediate"},
+    {"q": "How do you restore a deleted file from a tar backup?", "a": "tar -xzf backup.tar.gz -C /restore path/to/file extracts just that path into a scratch directory, then you copy it into place. Extracting to a scratch directory first avoids overwriting live files by accident.", "lv": "Basic"},
+    {"q": "What is the difference between a backup and a snapshot?", "a": "A backup is an independent copy on separate storage that survives the loss of the server. A snapshot is a point-in-time view on the same storage, fast to create and roll back, but it disappears with the disk it lives on.", "lv": "Intermediate"},
+    {"q": "How would you back up 50 servers to one location?", "a": "Push from each server with rsync over SSH into a per-host directory, run from cron or a systemd timer, with keys restricted by command in authorized_keys. At larger scale, a backup tool such as Bacula, restic or Borg with deduplication and retention policy is used instead of hand-written scripts.", "lv": "Advanced"}
+  ],
+  "mcq": [
+    {"q": "What does the 3-2-1 rule mean?", "o": ["3 backups per day, 2 servers, 1 admin", "3 copies, 2 media types, 1 off site", "3 years retention, 2 sites, 1 test", "3 disks in RAID, 2 spares, 1 hot"], "a": 1, "e": "Three copies on two media with one off site."},
+    {"q": "Which rsync flag makes the destination an exact mirror?", "o": ["-a", "-z", "--delete", "--dry-run"], "a": 2, "e": "--delete removes destination files missing from the source."},
+    {"q": "Which flag should you always use first with --delete?", "o": ["--dry-run", "-v", "--compress", "--progress"], "a": 0, "e": "A dry run shows what would be deleted before it happens."},
+    {"q": "What is an RPO?", "o": ["How fast the restore must be", "How much data may be lost", "How many copies exist", "How long a backup takes"], "a": 1, "e": "RPO is the acceptable data loss window; RTO is restore time."},
+    {"q": "How should a live MySQL database be backed up?", "o": ["cp the data directory", "tar the data directory", "mysqldump --single-transaction", "rsync while it runs"], "a": 2, "e": "A dump gives a consistent export; copying live files risks corruption."},
+    {"q": "What happens when an LVM snapshot volume fills up?", "o": ["It grows automatically", "The snapshot becomes invalid", "The origin volume is deleted", "Nothing, it keeps working"], "a": 1, "e": "A full snapshot is dropped and no longer usable."},
+    {"q": "Which command lists the contents of a tar archive?", "o": ["tar -tzf file.tar.gz", "tar -xzf file.tar.gz", "tar -czf file.tar.gz", "gzip -l file.tar.gz"], "a": 0, "e": "-t lists, -z gzip, -f file."},
+    {"q": "Which extra item makes a server rebuildable from backup?", "o": ["The list of installed packages and /etc", "Only the application data", "The kernel image only", "The swap file"], "a": 0, "e": "Config and package list are needed to recreate the system."},
+    {"q": "What is the difference between a backup and a snapshot?", "o": ["They are the same", "A backup survives losing the server; a snapshot does not", "A snapshot is off site", "A backup is always faster"], "a": 1, "e": "Snapshots live on the same storage as the original."},
+    {"q": "Which command verifies a backup file's integrity?", "o": ["sha256sum", "chmod", "file", "du"], "a": 0, "e": "Compare the checksum against the value recorded at backup time."}
+  ]
+}
