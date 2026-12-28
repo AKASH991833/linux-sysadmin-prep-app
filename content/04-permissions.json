@@ -1,0 +1,378 @@
+{
+  "id": "permissions",
+  "title": "File Permissions & ACLs",
+  "icon": "lock",
+  "level": "Basic",
+  "summary": "Read the nine bits, set them correctly, and know when ACLs or special bits are the real answer.",
+  "learn": [
+    {
+      "t": "The three digits: chmod 640 explained",
+      "d": "Permissions are three sets of three bits: owner, group and others. Each set is read=4, write=2, execute=1, added together. So 640 means the owner gets 6 (4+2, read and write), the group gets 4 (read only) and everyone else gets 0 (no access). chmod changes these bits.",
+      "b": {
+        "cols": [
+          "Digit",
+          "Who",
+          "Access"
+        ],
+        "rows": [
+          [
+            "6",
+            "Owner",
+            "rw- (read + write)"
+          ],
+          [
+            "4",
+            "Group",
+            "r-- (read only)"
+          ],
+          [
+            "0",
+            "Others",
+            "--- (no access)"
+          ]
+        ]
+      },
+      "ex": "$ chmod 640 notes.txt\n$ ls -l notes.txt",
+      "o": "-rw-r----- 1 akash akash 0 Dec 28 10:20 notes.txt",
+      "h": "Number yaad rakho: r=4, w=2, x=1. Teen number = owner, group, others. 640 matlab owner padh-likh sakta hai, group sirf padh sakta hai, baaki kuch nahi."
+    },
+    {
+      "t": "Directories, umask and default permissions",
+      "d": "On a directory, read means you can list names, write means you can create or delete entries, and execute means you can enter it or access files inside. A file with 644 but its directory without execute is still unreachable. New files start from 666 and new directories from 777, then umask is subtracted. A umask of 022 gives files 644 and directories 755.",
+      "b": {
+        "cols": [
+          "umask",
+          "New files",
+          "New directories"
+        ],
+        "rows": [
+          [
+            "022",
+            "644",
+            "755"
+          ],
+          [
+            "027",
+            "640",
+            "750"
+          ],
+          [
+            "077",
+            "600",
+            "700"
+          ]
+        ]
+      },
+      "ex": "$ umask\n022",
+      "o": "022",
+      "h": "Directory ka x matlab andar ja sakte ho. Isi liye folder me 644 rakha to file ka naam dikhega par khulega nahi. umask batata hai naye file ka default kya hoga."
+    },
+    {
+      "t": "chown, chgrp and recursive changes",
+      "d": "chmod changes permissions, chown changes ownership and chgrp changes the group. -R makes the change recursive. chown can set both at once as user:group. Only root can give a file to another user; a normal user can change group only to a group they belong to.",
+      "b": {
+        "cols": [
+          "Command",
+          "Effect"
+        ],
+        "rows": [
+          [
+            "chown akash file",
+            "Owner becomes akash"
+          ],
+          [
+            "chown akash:dev file",
+            "Owner and group at once"
+          ],
+          [
+            "chown -R www-data:www-data /var/www",
+            "Whole tree for a web root"
+          ],
+          [
+            "chgrp dev file",
+            "Group only"
+          ]
+        ]
+      },
+      "ex": "$ chown -R www-data:www-data /var/www/html",
+      "o": "",
+      "h": "Permission galat ho to pehle dekho owner kaun hai. Kai baar file ka owner root hota hai, isi liye apache ya nginx usko padh nahi pata."
+    },
+    {
+      "t": "Special bits: setuid, setgid, sticky",
+      "d": "setuid (4xxx) makes a program run with the file owner's rights, which is how passwd lets a normal user change their password. setgid (2xxx) on a directory makes new files inherit the directory's group, and on a program runs it with the group's rights. The sticky bit (1xxx) on a shared directory stops users deleting each other's files.",
+      "b": {
+        "cols": [
+          "Bit",
+          "On a file",
+          "On a directory"
+        ],
+        "rows": [
+          [
+            "setuid 4000",
+            "Runs as file owner (s in owner x)",
+            "Ignored"
+          ],
+          [
+            "setgid 2000",
+            "Runs as file group (s in group x)",
+            "New files inherit group"
+          ],
+          [
+            "sticky 1000",
+            "Ignored on most systems",
+            "Only owner can delete (t)"
+          ]
+        ]
+      },
+      "ex": "$ ls -l /usr/bin/passwd\n$ ls -ld /tmp",
+      "o": "-rwsr-xr-x 1 root root 59976 ... /usr/bin/passwd\ndrwxrwxrwt 10 root root 4096 ... /tmp",
+      "h": "s aur t dekh ke samjho: passwd me s hai isliye normal user bhi root ki tarah password file update kar pata hai. /tmp me t hai isliye koi dusre ki file delete nahi kar sakta."
+    },
+    {
+      "t": "ACLs: permissions for more than one user",
+      "d": "The nine bits only describe one owner and one group. ACLs let you give specific users or groups their own permissions on one file. getfacl shows them and setfacl sets them, and ls -l shows a + at the end when an ACL exists. Use ACLs instead of adding people to a group for a single directory.",
+      "b": {
+        "cols": [
+          "Command",
+          "Meaning"
+        ],
+        "rows": [
+          [
+            "setfacl -m u:rahul:rx dir",
+            "Give user rahul read and execute"
+          ],
+          [
+            "setfacl -m g:dev:rw file",
+            "Give group dev read and write"
+          ],
+          [
+            "setfacl -x u:rahul dir",
+            "Remove that user's ACL"
+          ],
+          [
+            "getfacl dir",
+            "Show all ACL entries"
+          ]
+        ]
+      },
+      "ex": "$ setfacl -m u:rahul:rx /srv/reports\n$ getfacl /srv/reports",
+      "o": "# file: srv/reports\n# owner: root\n# group: root\nuser::rwx\nuser:rahul:r-x\ngroup::r-x\nmask::r-x\nother::r-x",
+      "h": "Jab ek hi folder me kisi ek aadmi ko extra access dena ho to group banane ki zarurat nahi, ACL se seedha us user ko permission de do."
+    }
+  ],
+  "commands": [
+    {
+      "c": "chmod 750 script.sh",
+      "w": "Sets permissions using octal digits for owner, group and others.",
+      "e": "chmod 750 /usr/local/bin/deploy.sh",
+      "y": "Script ko sirf owner aur group ke liye run karne layak banane ke liye."
+    },
+    {
+      "c": "chmod u+x,g-w,o= file",
+      "w": "Changes permissions symbolically: add execute for owner, remove write from group, clear others.",
+      "e": "chmod u+x backup.sh",
+      "y": "Jab sirf ek bit badalna ho, poora number yaad karne ki zarurat nahi."
+    },
+    {
+      "c": "chown user:group file",
+      "w": "Sets owner and group together.",
+      "e": "chown www-data:www-data /var/www/html/index.html",
+      "y": "Web server ko file padhne ka access dene ke liye."
+    },
+    {
+      "c": "chmod -R g+rX /srv/shared",
+      "w": "Recursively adds group read, and execute only on directories and already-executable files.",
+      "e": "chmod -R g+rX /srv/shared",
+      "y": "Recursive chmod me capital X use karo, warna har text file execute ho jayegi."
+    },
+    {
+      "c": "umask 027",
+      "w": "Sets the default permission mask for new files and directories in this shell.",
+      "e": "umask 027",
+      "y": "Shared server par naye files ko group ke bahar band rakhne ke liye."
+    },
+    {
+      "c": "getfacl file",
+      "w": "Prints the ACL entries, owner and mask of a file.",
+      "e": "getfacl /srv/reports",
+      "y": "Kisi file par extra ACL lagi hai ya nahi, ye confirm karne ke liye."
+    },
+    {
+      "c": "setfacl -m u:rahul:rw file",
+      "w": "Adds or changes an ACL entry giving user rahul read and write.",
+      "e": "setfacl -m u:rahul:rw /srv/reports/day1.csv",
+      "y": "Ek user ko ek file par access dena ho, group change kiye bina."
+    },
+    {
+      "c": "ls -ld /tmp",
+      "w": "Shows the permissions of a directory itself rather than its contents.",
+      "e": "ls -ld /tmp",
+      "y": "Sticky bit aur directory permissions check karne ke liye."
+    }
+  ],
+  "qa": [
+    {
+      "q": "What does chmod 640 mean?",
+      "a": "The owner gets read and write (6), the group gets read only (4), and everyone else gets nothing (0). It is the standard permission for a config file that contains something sensitive, such as a password.",
+      "lv": "Basic"
+    },
+    {
+      "q": "What are the numbers behind rwx?",
+      "a": "read is 4, write is 2, execute is 1. Each set of three bits is the sum for one class: rwx is 7, rw- is 6, r-- is 4, and --- is 0.",
+      "lv": "Basic"
+    },
+    {
+      "q": "What does execute permission mean on a directory?",
+      "a": "It lets you enter the directory and access files inside it, for example by path. Without x you cannot cd into it or open a file even if you know its name; without r you cannot list the names.",
+      "lv": "Basic"
+    },
+    {
+      "q": "What is umask and how does it work?",
+      "a": "umask is the mask subtracted from the default permissions when a file or directory is created. Files start at 666 and directories at 777. With umask 022 files get 644 and directories 755. It is a mask, not a permission value.",
+      "lv": "Intermediate"
+    },
+    {
+      "q": "What is the setuid bit and why is it risky?",
+      "a": "It makes a program run with the file owner's privileges, usually root, so /usr/bin/passwd can update /etc/shadow for a normal user. It is risky because a bug or a shell escape in that program gives root. Admins audit for setuid files with find / -perm -4000.",
+      "lv": "Advanced"
+    },
+    {
+      "q": "What does setgid do on a shared directory?",
+      "a": "New files and subdirectories inherit the directory's group instead of the creator's primary group. That is how a team share keeps files in one group so everyone in the group keeps access.",
+      "lv": "Intermediate"
+    },
+    {
+      "q": "When would you use an ACL instead of a group?",
+      "a": "When one user or one group needs access to a single file or directory and you do not want to change group membership or ownership for everything else. setfacl -m u:user:rx path gives exactly that access, and ls -l shows + to indicate an ACL.",
+      "lv": "Intermediate"
+    },
+    {
+      "q": "A file is 644 but a user still cannot read it. Why?",
+      "a": "Check every directory on the path: each one needs execute permission for that user, and if any directory blocks traversal the file is unreachable regardless of its own mode. Also check ACLs, mount options such as noexec, and SELinux context.",
+      "lv": "Advanced"
+    },
+    {
+      "q": "How do you find all world-writable files on a server?",
+      "a": "find / -type f -perm -0002 -not -path '/proc/*' 2>/dev/null. On a production server world-writable files outside /tmp are a finding to fix, usually by removing the write bit for others.",
+      "lv": "Intermediate"
+    },
+    {
+      "q": "What is the difference between chmod 777 and chmod 755?",
+      "a": "777 gives read, write and execute to owner, group and everyone, so any user can change or replace the file. 755 gives the owner full rights and everyone else read and execute only. 777 is almost never correct on a server.",
+      "lv": "Basic"
+    }
+  ],
+  "mcq": [
+    {
+      "q": "Which mode gives the owner read and write, the group read only, and others no access?",
+      "o": [
+        "600",
+        "640",
+        "644",
+        "755"
+      ],
+      "a": 1,
+      "e": "6 = rw- for owner, 4 = r-- for group, 0 = --- for others."
+    },
+    {
+      "q": "What does rwx equal in octal?",
+      "o": [
+        "5",
+        "6",
+        "7",
+        "4"
+      ],
+      "a": 2,
+      "e": "read 4 + write 2 + execute 1 = 7."
+    },
+    {
+      "q": "Which command makes a script executable by its owner only, without changing anything else?",
+      "o": [
+        "chmod 700 script.sh",
+        "chmod u+x script.sh",
+        "chmod +x script.sh",
+        "chmod 777 script.sh"
+      ],
+      "a": 1,
+      "e": "u+x adds execute for the owner only; +x would add it for everyone."
+    },
+    {
+      "q": "A directory has mode 755. What can a user who is neither the owner nor in the group do?",
+      "o": [
+        "List the names and enter it, but not create files",
+        "Only list names, cannot enter",
+        "Create and delete files inside",
+        "Nothing at all"
+      ],
+      "a": 0,
+      "e": "Others get r-x: read lets them list names and execute lets them enter and read files, but there is no write, so they cannot create or delete."
+    },
+    {
+      "q": "Which special bit stops users deleting each other's files in a shared directory?",
+      "o": [
+        "setuid",
+        "setgid",
+        "sticky bit",
+        "immutable bit"
+      ],
+      "a": 2,
+      "e": "The sticky bit (t) on a directory restricts deletion to the file owner, as on /tmp."
+    },
+    {
+      "q": "What does the setgid bit do on a directory?",
+      "o": [
+        "New files inherit the directory's group",
+        "New files become owned by root",
+        "The directory becomes read-only",
+        "The directory cannot be renamed"
+      ],
+      "a": 0,
+      "e": "setgid on a directory keeps new content in that directory's group."
+    },
+    {
+      "q": "What is the default umask on most distributions, and what files does it produce?",
+      "o": [
+        "077, producing 600 files",
+        "022, producing 644 files",
+        "002, producing 664 files",
+        "027, producing 640 files"
+      ],
+      "a": 1,
+      "e": "umask 022 is the common default and yields 644 files and 755 directories."
+    },
+    {
+      "q": "Which command shows a file's ACL entries?",
+      "o": [
+        "ls -l",
+        "getfacl",
+        "stat -a",
+        "chmod --list"
+      ],
+      "a": 1,
+      "e": "getfacl prints the ACL; ls -l only shows a + marker."
+    },
+    {
+      "q": "Which command gives user rahul read and execute on /srv/reports through an ACL?",
+      "o": [
+        "setfacl -m u:rahul:rx /srv/reports",
+        "chown rahul /srv/reports",
+        "chmod 755 /srv/reports",
+        "usermod -aG rahul /srv/reports"
+      ],
+      "a": 0,
+      "e": "setfacl -m u:user:perms adds an ACL entry for that user."
+    },
+    {
+      "q": "Which command lists files with the setuid bit set?",
+      "o": [
+        "find / -perm -4000",
+        "find / -perm -2000",
+        "find / -perm -1000",
+        "find / -perm -0002"
+      ],
+      "a": 0,
+      "e": "-4000 matches setuid, -2000 setgid, -1000 sticky, -0002 world-writable."
+    }
+  ]
+}
