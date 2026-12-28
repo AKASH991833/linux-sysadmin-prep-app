@@ -1,0 +1,76 @@
+{
+  "id": "users",
+  "title": "Users & Groups",
+  "icon": "users",
+  "level": "Basic",
+  "summary": "Accounts, groups, passwords and sudo: who a process runs as and why that decides everything.",
+  "learn": [
+    {
+      "t": "Where users live: passwd, shadow, group",
+      "d": "User accounts are stored in three plain text files. /etc/passwd holds the username, UID, GID, home directory and login shell for every account. /etc/shadow holds the password hash and ageing information and is readable only by root. /etc/group holds groups and their members. UID 0 is root, and system accounts use low UIDs below 1000.",
+      "b": {"cols": ["File", "Fields worth knowing"], "rows": [["/etc/passwd", "user:x:1000:1000:Akash:/home/akash:/bin/bash"], ["/etc/shadow", "user:$6$hash:19800:0:99999:7:::"], ["/etc/group", "dev:x:1001:akash,rahul"]]},
+      "ex": "$ grep akash /etc/passwd",
+      "o": "akash:x:1000:1000:Akash:/home/akash:/bin/bash",
+      "h": "passwd file me password nahi hota, sirf x dikhta hai. Asli hash shadow me hai jo root ke bina koi padh nahi sakta."
+    },
+    {
+      "t": "Adding users: useradd and adduser",
+      "d": "useradd is the low-level tool present on every distribution; adduser is a friendlier wrapper on Debian and Ubuntu. useradd -m creates the home directory, -s sets the shell, -G adds supplementary groups and -r makes a system account. A user with a locked password or a shell of /sbin/nologin cannot log in, which is how service accounts are kept safe.",
+      "b": {"cols": ["Option", "Effect"], "rows": [["-m", "Create the home directory"], ["-s /bin/bash", "Set the login shell"], ["-G wheel,sudo", "Add to supplementary groups"], ["-r", "Create a system account"], ["-e 2027-01-31", "Set an expiry date"]]},
+      "ex": "$ useradd -m -s /bin/bash -G sudo rahul\n$ passwd rahul",
+      "o": "New password: \nRetype new password: \npasswd: password updated successfully",
+      "h": "useradd se user banta hai par password set nahi hota. passwd se password do, warna account login ke liye ready nahi hoga."
+    },
+    {
+      "t": "Groups, primary and supplementary",
+      "d": "Every user has one primary group, stored as the GID in /etc/passwd, and any number of supplementary groups. New files belong to the primary group unless setgid says otherwise. groupadd creates a group, usermod -aG adds a user to one and gpasswd -d removes them. Never use usermod -G without -a: it replaces the whole list.",
+      "b": {"cols": ["Command", "Effect"], "rows": [["groupadd devops", "Create the group"], ["usermod -aG devops rahul", "Append rahul to devops"], ["usermod -G devops rahul", "Replace all groups with devops"], ["id rahul", "Show UID, GID and groups"]]},
+      "ex": "$ usermod -aG docker akash\n$ id akash",
+      "o": "uid=1000(akash) gid=1000(akash) groups=1000(akash),999(docker)",
+      "h": "Sabse common galti: -aG ki jagah -G likh dena. Us se user ke saare purane groups hat jate hain. Hamesha -aG likho."
+    },
+    {
+      "t": "sudo and privilege escalation",
+      "d": "sudo lets a permitted user run a command as another user, normally root, and logs who ran what. Rules live in /etc/sudoers and in drop-in files under /etc/sudoers.d, and must be edited with visudo so a syntax error cannot lock you out. sudo logs to /var/log/auth.log or /var/log/secure.",
+      "b": {"cols": ["Rule", "Meaning"], "rows": [["akash ALL=(ALL:ALL) ALL", "akash may run anything as anyone"], ["%sudo ALL=(ALL:ALL) ALL", "Everyone in the sudo group may"], ["akash ALL=(root) NOPASSWD: /bin/systemctl restart nginx", "One command without a password"]]},
+      "ex": "$ sudo -l",
+      "o": "User akash may run the following commands on web01:\n    (ALL : ALL) ALL",
+      "h": "sudo ka matlab root ban jana nahi hai, ek command root ke roop me chalana hai, aur wo log me record hota hai. sudoers ko visudo se hi edit karo."
+    }
+  ],
+  "commands": [
+    {"c": "useradd -m -s /bin/bash rahul", "w": "Creates a user with a home directory and bash as the login shell.", "e": "useradd -m -s /bin/bash rahul", "y": "Naya developer onboard hua to account banane ke liye."},
+    {"c": "passwd rahul", "w": "Sets or changes the password of a user.", "e": "passwd rahul", "y": "Naya account bana to password dena zaruri hai, warna login nahi hoga."},
+    {"c": "usermod -aG docker akash", "w": "Adds the user to a supplementary group without touching existing groups.", "e": "usermod -aG docker akash", "y": "Group permission dene ke liye; -a bhoolne se purane groups delete ho jate hain."},
+    {"c": "id akash", "w": "Shows the UID, GID and every group the user belongs to.", "e": "id akash", "y": "Access denied ka case me pehle ye dekho ki user kaunse groups me hai."},
+    {"c": "groups", "w": "Lists the groups of the current user.", "e": "groups", "y": "Quick check, login ke baad kaunsi permissions mile hain."},
+    {"c": "sudo -l", "w": "Lists the commands the current user may run with sudo.", "e": "sudo -l", "y": "Kisi task ke liye sudo allowed hai ya nahi, ye confirm karne ke liye."},
+    {"c": "passwd -l rahul", "w": "Locks the account password so the user cannot log in with a password.", "e": "passwd -l rahul", "y": "Employee chala gaya ho to account turant band karne ke liye, delete karne se pehle."},
+    {"c": "userdel -r rahul", "w": "Deletes the user and removes the home directory and mail spool.", "e": "userdel -r rahul", "y": "Account permanently hatane ke liye; pehle uska data backup kar lo."},
+    {"c": "chage -l rahul", "w": "Shows password ageing information: last change, expiry and warning days.", "e": "chage -l rahul", "y": "Compliance audit me password expiry check karne ke liye."}
+  ],
+  "qa": [
+    {"q": "What is the difference between a primary group and a supplementary group?", "a": "The primary group is the one GID stored in /etc/passwd, and files the user creates belong to it by default. Supplementary groups are extra memberships that give access to other resources. A user has exactly one primary group and any number of supplementary groups.", "lv": "Basic"},
+    {"q": "Why is there an x in the password field of /etc/passwd?", "a": "The actual password hash moved to /etc/shadow, which only root can read, so a normal user cannot copy hashes and crack them offline. The x in passwd means the hash is in shadow.", "lv": "Basic"},
+    {"q": "What does UID 0 mean?", "a": "It is root. Access control checks the UID, not the username, so any account with UID 0 is root whatever it is called. A second UID 0 account is a serious security finding.", "lv": "Basic"},
+    {"q": "What is the difference between useradd and adduser?", "a": "useradd is the low-level command available everywhere and it does not create a home directory or set a password unless you ask. adduser is a Debian/Ubuntu wrapper that asks questions and sets up the home directory, shell and password interactively.", "lv": "Intermediate"},
+    {"q": "Why must sudoers be edited with visudo?", "a": "visudo locks the file and checks the syntax before saving. A syntax error in /etc/sudoers can stop sudo working for everyone, which on a remote server means losing the ability to fix it.", "lv": "Basic"},
+    {"q": "How do you give a user sudo access on RHEL and on Ubuntu?", "a": "On RHEL-family systems add the user to the wheel group: usermod -aG wheel user. On Ubuntu and Debian add them to sudo: usermod -aG sudo user. Both rely on a rule in the default sudoers file that grants that group full sudo.", "lv": "Basic"},
+    {"q": "How do you create a service account that can never log in?", "a": "Create it as a system account with a nologin shell: useradd -r -s /sbin/nologin appuser. The account still owns files and can run a service, but nobody can open an interactive shell as it.", "lv": "Intermediate"},
+    {"q": "What happens to a deleted user's files with userdel without -r?", "a": "The account is removed from passwd, shadow and group but the home directory stays on disk, still owned by the old numeric UID. Those orphan files should be found with find / -nouser and either reassigned or deleted.", "lv": "Intermediate"},
+    {"q": "How do you check which users are currently logged in?", "a": "who shows interactive logins, w adds what each one is doing, and last reads the login history from wtmp. On systemd systems loginctl list-sessions gives the same picture with session IDs.", "lv": "Basic"},
+    {"q": "What does usermod -L do and how is it different from passwd -l?", "a": "Both lock the password by prefixing the hash, so password logins fail. usermod -L also keeps the account in place for services and keys, and neither stops SSH key logins, so to block those you also set the shell to nologin or use sshd AllowUsers.", "lv": "Advanced"}
+  ],
+  "mcq": [
+    {"q": "Which file stores the password hashes?", "o": ["/etc/passwd", "/etc/shadow", "/etc/group", "/etc/security/passwd"], "a": 1, "e": "/etc/shadow is readable only by root and holds the hashes."},
+    {"q": "What UID does root have?", "o": ["1", "100", "0", "1000"], "a": 2, "e": "UID 0 is root; access checks look at the UID, not the name."},
+    {"q": "Which command adds a user to an extra group without removing existing groups?", "o": ["usermod -G devops rahul", "usermod -aG devops rahul", "groupmod -a rahul devops", "chgrp devops rahul"], "a": 1, "e": "-aG appends; -G alone replaces the whole group list."},
+    {"q": "Which command shows a user's UID, GID and all groups?", "o": ["whoami", "id", "groups -a", "finger"], "a": 1, "e": "id prints uid, gid and the supplementary group list."},
+    {"q": "Which group gives sudo access on RHEL and CentOS by default?", "o": ["sudo", "admin", "wheel", "root"], "a": 2, "e": "RHEL grants sudo to the wheel group; Debian and Ubuntu use sudo."},
+    {"q": "Which editor command should you use to edit /etc/sudoers?", "o": ["vi /etc/sudoers", "nano /etc/sudoers", "visudo", "sudoedit /etc/sudoers.d"], "a": 2, "e": "visudo checks syntax before saving, preventing a broken sudoers file."},
+    {"q": "What shell do you give an account that must never log in interactively?", "o": ["/bin/false only", "/sbin/nologin", "/bin/sh", "/bin/bash -r"], "a": 1, "e": "/sbin/nologin (or /usr/sbin/nologin) refuses interactive login."},
+    {"q": "Which command creates a user with a home directory and a bash shell?", "o": ["useradd -m -s /bin/bash rahul", "useradd rahul", "adduser -r rahul", "usermod -m rahul"], "a": 0, "e": "-m creates the home directory and -s sets the shell."},
+    {"q": "Where does sudo record who ran what?", "o": ["/var/log/wtmp", "/var/log/auth.log or /var/log/secure", "/etc/sudoers.d/log", "/proc/sudo"], "a": 1, "e": "sudo logs to the auth log: auth.log on Debian family, secure on RHEL family."},
+    {"q": "Which command removes a user together with the home directory?", "o": ["userdel rahul", "userdel -r rahul", "deluser --force rahul", "usermod -d rahul"], "a": 1, "e": "-r also removes the home directory and mail spool."}
+  ]
+}
