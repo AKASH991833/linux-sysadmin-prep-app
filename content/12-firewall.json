@@ -1,0 +1,76 @@
+{
+  "id": "firewall",
+  "title": "Firewall",
+  "icon": "shield",
+  "level": "Intermediate",
+  "summary": "firewalld, ufw and iptables: allow only what must be open, and prove it with a test.",
+  "learn": [
+    {
+      "t": "Default deny, then allow by name",
+      "d": "A firewall should drop everything by default and allow only the services you need. On RHEL family you use firewalld with zones: a zone is a set of rules applied to an interface or source. The public zone is the default, and opening a service there opens the ports that service needs, which is safer than opening ports by hand.",
+      "b": {"cols": ["Zone", "Default behaviour"], "rows": [["public", "Allow selected services only"], ["trusted", "Allow everything"], ["drop", "Silently drop all incoming"], ["block", "Reject with an error"]]},
+      "ex": "$ firewall-cmd --add-service=https --permanent\n$ firewall-cmd --reload\n$ firewall-cmd --list-all",
+      "o": "public (active)\n  target: default\n  interfaces: eth0\n  services: dhcpv6-client http https ssh",
+      "h": "Firewall ka rule simple hai: sab band, sirf zaruri khula. --permanent ke bina rule reboot par chala jata hai, aur --reload ke bina turant apply nahi hota."
+    },
+    {
+      "t": "firewalld in practice",
+      "d": "firewall-cmd is the tool. --permanent writes to the configuration, without it the change is runtime only; --reload applies permanent rules and drops runtime-only ones. Opening a port uses --add-port=8080/tcp, opening a named service uses --add-service=http, and --add-source restricts a whole zone to one IP range.",
+      "b": {"cols": ["Task", "Command"], "rows": [["Open HTTP", "firewall-cmd --add-service=http --permanent"], ["Open a port", "firewall-cmd --add-port=8080/tcp --permanent"], ["Allow only one IP", "firewall-cmd --add-source=10.0.0.5/32 --zone=trusted"], ["List rules", "firewall-cmd --list-all"], ["Apply", "firewall-cmd --reload"]]},
+      "ex": "$ firewall-cmd --add-port=8080/tcp --permanent",
+      "o": "success",
+      "h": "Do step yaad rakho: pehle --permanent se rule likho, phir --reload. Sirf --add-port chalao to reboot ke baad port phir band milta hai."
+    },
+    {
+      "t": "ufw on Ubuntu and iptables underneath",
+      "d": "Ubuntu ships ufw, a simple front end. ufw allow 22/tcp, ufw enable, ufw status verbose. Under every front end is netfilter, driven by iptables (legacy) or nftables. iptables rules are evaluated in order and the first match wins, and the default policy decides what happens when nothing matches.",
+      "b": {"cols": ["Task", "ufw", "iptables"], "rows": [["Allow SSH", "ufw allow 22/tcp", "iptables -A INPUT -p tcp --dport 22 -j ACCEPT"], ["Default deny", "ufw default deny incoming", "iptables -P INPUT DROP"], ["Show rules", "ufw status verbose", "iptables -L -n -v"], ["Delete a rule", "ufw delete allow 22/tcp", "iptables -D INPUT 1"]]},
+      "ex": "$ ufw status verbose",
+      "o": "Status: active\nLogging: on (low)\nDefault: deny (incoming), allow (outgoing), disabled (routed)\nTo                         Action      From\n--                         ------      ----\n22/tcp                     ALLOW IN    Anywhere\n443/tcp                    ALLOW IN    Anywhere",
+      "h": "Ubuntu par ufw kaafi hai. iptables tab samajhna padta hai jab purana server ho ya koi specific NAT rule chahiye. Order matter karta hai: pehla match jeet jata hai."
+    },
+    {
+      "t": "Never lock yourself out",
+      "d": "The classic mistake is enabling a default-deny firewall on a remote server before allowing SSH. Always allow SSH first, then enable. On cloud servers there is a second layer, the security group or network firewall, and a port must be open in both places. Test from outside with nc -zv after every change.",
+      "b": {"cols": ["Order", "Command"], "rows": [["1. Allow SSH", "firewall-cmd --add-service=ssh --permanent"], ["2. Allow app ports", "firewall-cmd --add-service=https --permanent"], ["3. Reload", "firewall-cmd --reload"], ["4. Test from another host", "nc -zv server 22"]]},
+      "ex": "$ nc -zv web01 443",
+      "o": "Connection to web01 443 port [tcp/https] succeeded!",
+      "h": "Remote server par firewall on karne se pehle SSH allow karo. Warna dobara login hi nahi hoga aur console se jaana padega."
+    }
+  ],
+  "commands": [
+    {"c": "firewall-cmd --state", "w": "Reports whether firewalld is running.", "e": "firewall-cmd --state", "y": "Pehle confirm karo firewall chalu hai ya nahi."},
+    {"c": "firewall-cmd --list-all", "w": "Shows the active zone, interfaces, services and open ports.", "e": "firewall-cmd --list-all", "y": "Kya khula hai, ye ek nazar me dekhne ke liye."},
+    {"c": "firewall-cmd --add-service=https --permanent", "w": "Opens the ports HTTPS needs, permanently.", "e": "firewall-cmd --add-service=https --permanent && firewall-cmd --reload", "y": "Web server live karne ke baad."},
+    {"c": "firewall-cmd --add-port=8080/tcp --permanent", "w": "Opens one TCP port permanently.", "e": "firewall-cmd --add-port=8080/tcp --permanent", "y": "Custom application port khole bina service define kiye."},
+    {"c": "ufw allow 22/tcp", "w": "Allows SSH through ufw on Ubuntu.", "e": "ufw allow 22/tcp", "y": "ufw enable karne se pehle sabse zaruri rule."},
+    {"c": "ufw status verbose", "w": "Shows ufw rules and default policies.", "e": "ufw status verbose", "y": "Kaunsa port kis IP ke liye khula hai, ye check karne ke liye."},
+    {"c": "iptables -L -n -v", "w": "Lists all iptables rules with packet and byte counters, without DNS lookups.", "e": "iptables -L -n -v", "y": "Purane server par actual rules dekhne ke liye, jahan firewalld nahi hai."},
+    {"c": "nft list ruleset", "w": "Prints the full nftables rule set.", "e": "nft list ruleset", "y": "Naye systems par nftables backend hai, wahan ye command chalti hai."},
+    {"c": "nc -zv host 443", "w": "Tests whether a port is reachable from this machine.", "e": "nc -zv 10.0.0.12 443", "y": "Firewall change ke baad bahar se test karne ke liye."}
+  ],
+  "qa": [
+    {"q": "What is the difference between the runtime and permanent firewalld configuration?", "a": "Runtime rules apply immediately and are lost on reload or reboot. Permanent rules are written to the configuration and only take effect after firewall-cmd --reload or a restart. Always add --permanent and then reload, or the rule disappears.", "lv": "Intermediate"},
+    {"q": "How do you open port 8080 permanently with firewalld?", "a": "firewall-cmd --add-port=8080/tcp --permanent then firewall-cmd --reload. Verify with firewall-cmd --list-all and test from another host with nc -zv.", "lv": "Basic"},
+    {"q": "What is a firewalld zone?", "a": "A zone is a named set of rules attached to interfaces or source addresses. Traffic arriving on an interface uses that interface's zone. Common zones are public (allow listed services), trusted (allow everything), drop (silently drop) and block (reject).", "lv": "Intermediate"},
+    {"q": "How does iptables decide which rule applies?", "a": "It walks the chain from top to bottom and the first matching rule wins. If no rule matches, the chain's default policy applies. That is why order matters and why a broad ACCEPT at the top can make later DROP rules useless.", "lv": "Advanced"},
+    {"q": "You enabled a default-deny firewall on a remote server and lost SSH. What now?", "a": "Use the provider's console or rescue mode to get in, then allow SSH (firewall-cmd --add-service=ssh --permanent or ufw allow 22/tcp) and reload. The lesson: always allow SSH before enabling a default-deny policy, and keep a second session open while testing.", "lv": "Intermediate"},
+    {"q": "What is the difference between DROP and REJECT?", "a": "DROP silently discards the packet, so the client waits and times out. REJECT sends an ICMP error, so the client fails fast. DROP is better against scans, REJECT gives faster feedback for legitimate users.", "lv": "Intermediate"},
+    {"q": "Is the firewall on the server enough for a cloud VM?", "a": "No. Cloud providers have their own security groups or network firewalls outside the instance. A port must be open in both the cloud firewall and the OS firewall, which is why an app can look blocked even when firewalld shows it open.", "lv": "Intermediate"},
+    {"q": "How do you allow only one IP address to reach a port?", "a": "With firewalld use a rich rule: firewall-cmd --add-rich-rule='rule family=ipv4 source address=10.0.0.5/32 port port=5432 protocol=tcp accept' --permanent. With iptables, insert an ACCEPT rule for that source above the general DROP rule.", "lv": "Advanced"},
+    {"q": "What are the three main tables in iptables and what does each do?", "a": "filter decides whether packets are accepted or dropped, nat rewrites addresses and ports for routing and port forwarding, and mangle alters packet headers. Most admin work happens in the filter table's INPUT, OUTPUT and FORWARD chains.", "lv": "Advanced"},
+    {"q": "How do you save iptables rules so they survive a reboot?", "a": "On Debian family install iptables-persistent and run netfilter-persistent save; on RHEL family use iptables-services and service iptables save. With firewalld or ufw this is unnecessary because they keep their own configuration.", "lv": "Intermediate"}
+  ],
+  "mcq": [
+    {"q": "Which flag makes a firewalld rule survive a reload and reboot?", "o": ["--runtime", "--permanent", "--persist", "--save"], "a": 1, "e": "--permanent writes to the config; --reload then applies it."},
+    {"q": "Which command opens TCP port 8080 permanently in firewalld?", "o": ["firewall-cmd --add-port=8080/tcp --permanent", "firewall-cmd --open 8080", "iptables -A INPUT -p tcp --dport 8080", "ufw allow 8080"], "a": 0, "e": "add-port with --permanent writes the rule; reload applies it."},
+    {"q": "What is ufw?", "o": ["A kernel module", "A front end for netfilter on Ubuntu", "A logging daemon", "A cloud firewall"], "a": 1, "e": "ufw is a simple interface over iptables/nftables."},
+    {"q": "In iptables, which rule applies when several match?", "o": ["The last one", "The most specific one", "The first one in the chain", "All of them"], "a": 2, "e": "Chains are evaluated top to bottom and the first match decides."},
+    {"q": "Which command shows the current iptables rules with counters?", "o": ["iptables -L -n -v", "iptables --save", "netstat -tulpn", "nft list tables"], "a": 0, "e": "-L lists, -n numeric, -v verbose with counters."},
+    {"q": "What is the risk of enabling a default-deny firewall on a remote server first?", "o": ["The CPU load rises", "You can lose SSH access", "Logs stop working", "DNS stops resolving"], "a": 1, "e": "Without an SSH allow rule you lock yourself out."},
+    {"q": "What does the DROP target do?", "o": ["Sends a rejection error", "Silently discards the packet", "Logs and accepts", "Forwards the packet"], "a": 1, "e": "DROP gives no response; REJECT returns an error."},
+    {"q": "Which zone in firewalld allows all traffic?", "o": ["public", "trusted", "drop", "block"], "a": 1, "e": "The trusted zone accepts everything."},
+    {"q": "Which command tests whether port 443 is reachable?", "o": ["ping host", "nc -zv host 443", "traceroute host", "dig host"], "a": 1, "e": "nc opens a TCP connection to the port and reports the result."},
+    {"q": "Which command lists all nftables rules?", "o": ["nft list ruleset", "nft show all", "iptables -S", "nftables --dump"], "a": 0, "e": "nft list ruleset prints the full rule set."}
+  ]
+}
