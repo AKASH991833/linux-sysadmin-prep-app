@@ -1,0 +1,76 @@
+{
+  "id": "ssh",
+  "title": "SSH",
+  "icon": "key",
+  "level": "Intermediate",
+  "summary": "Keys, config, hardening and tunnels: the tool you will use every single day.",
+  "learn": [
+    {
+      "t": "Password login versus key login",
+      "d": "SSH lets you log into a remote machine over an encrypted channel. A password is sent to the server's authentication process; a key pair is better: the private key stays on your machine and the public key sits in ~/.ssh/authorized_keys on the server. With keys you can disable passwords entirely, which removes the biggest brute-force target on the internet.",
+      "b": {"cols": ["Item", "Where it lives", "Permissions"], "rows": [["Private key", "~/.ssh/id_ed25519", "600"], ["Public key", "~/.ssh/id_ed25519.pub", "644"], ["Authorized keys", "~/.ssh/authorized_keys on server", "600"], ["~/.ssh directory", "Both sides", "700"]]},
+      "ex": "$ ssh-keygen -t ed25519 -C \"akash@laptop\"\n$ ssh-copy-id deploy@web01",
+      "o": "Number of key(s) added: 1\nNow try logging into the machine with: ssh 'deploy@web01'",
+      "h": "Private key kisi ko na do, wo tumhari identity hai. Public key server par jati hai. Permissions galat ho (jaise 644) to SSH key reject kar deta hai."
+    },
+    {
+      "t": "Hardening sshd_config",
+      "d": "The server configuration is /etc/ssh/sshd_config plus drop-ins in /etc/ssh/sshd_config.d. The essentials: disable root login, disable password authentication once keys work, restrict allowed users, and limit authentication attempts. Every change needs a syntax check with sshd -t and a reload with systemctl reload sshd.",
+      "b": {"cols": ["Directive", "Recommended", "Why"], "rows": [["PermitRootLogin", "no", "Removes the highest-value target"], ["PasswordAuthentication", "no", "Stops brute force"], ["AllowUsers", "deploy admin", "Only named accounts can log in"], ["MaxAuthTries", "3", "Limits guessing"], ["Port", "22 or custom", "Custom reduces noise, not security"]]},
+      "ex": "$ sudo sshd -t && sudo systemctl reload sshd",
+      "o": "",
+      "h": "PasswordAuthentication no karne se pehle test karo ki key login chal raha hai, warna server se bahar ho jaoge. sshd -t se config check hoti hai reload se pehle."
+    },
+    {
+      "t": "ssh config file: stop typing long commands",
+      "d": "~/.ssh/config stores per-host settings so you can type ssh web01 instead of the full command. Host, HostName, User, Port, IdentityFile and ProxyJump cover almost everything. This file is per user and does not affect the server.",
+      "b": {"cols": ["Directive", "Meaning"], "rows": [["Host web01", "The short name you type"], ["HostName 10.0.0.12", "Real address"], ["User deploy", "Login user"], ["Port 2222", "Non-default port"], ["ProxyJump bastion", "Connect through another host"]]},
+      "ex": "$ cat ~/.ssh/config\nHost web01\n    HostName 10.0.0.12\n    User deploy\n    Port 2222\n\n$ ssh web01",
+      "o": "Welcome to Ubuntu 22.04.4 LTS (GNU/Linux 5.15.0-91-generic x86_64)",
+      "h": "Roz ka long command yaad rakhne ki zarurat nahi. Config me ek baar likho, phir sirf ssh web01."
+    },
+    {
+      "t": "Port forwarding and copying files",
+      "d": "SSH can tunnel other traffic. -L forwards a local port to a remote address, so you can reach a database that only listens on the server's localhost. -R does the reverse, -D creates a SOCKS proxy. For files, scp is quick and rsync is better for large or repeated transfers because it sends only changes.",
+      "b": {"cols": ["Need", "Command"], "rows": [["Copy a file up", "scp file.tar.gz deploy@web01:/tmp/"], ["Copy a directory down", "scp -r deploy@web01:/var/log/app ./"], ["Sync only changes", "rsync -avz ./site/ deploy@web01:/var/www/site/"], ["Reach remote DB locally", "ssh -L 5433:localhost:5432 deploy@web01"]]},
+      "ex": "$ ssh -L 5433:localhost:5432 deploy@web01",
+      "o": "",
+      "h": "Database bahar se band hai par andar se khula hai, to -L se apne laptop par port forward kar lo. rsync large copy ke liye scp se behtar hai kyunki sirf changes bhejta hai."
+    }
+  ],
+  "commands": [
+    {"c": "ssh deploy@web01", "w": "Opens an encrypted shell on the remote host.", "e": "ssh deploy@10.0.0.12", "y": "Roz ka kaam; config file me host likh do to short naam se chalega."},
+    {"c": "ssh-keygen -t ed25519", "w": "Creates a modern SSH key pair.", "e": "ssh-keygen -t ed25519 -C \"deploy@laptop\"", "y": "Password ki jagah key based login setup karne ke liye."},
+    {"c": "ssh-copy-id deploy@web01", "w": "Copies your public key into the server's authorized_keys.", "e": "ssh-copy-id deploy@web01", "y": "Key login enable karne ka sabse aasan tarika."},
+    {"c": "ssh -v deploy@web01", "w": "Runs SSH in verbose mode showing each authentication step.", "e": "ssh -v deploy@web01", "y": "Login fail ho raha hai to exact reason yahan dikhta hai."},
+    {"c": "sshd -t", "w": "Checks the SSH server configuration for syntax errors.", "e": "sudo sshd -t", "y": "sshd_config edit karne ke baad reload se pehle hamesha."},
+    {"c": "systemctl reload sshd", "w": "Reloads the SSH server with the new configuration.", "e": "sudo systemctl reload sshd", "y": "Config change apply karne ke liye, bina existing sessions tode."},
+    {"c": "scp -r dir deploy@web01:/tmp/", "w": "Copies files or directories over SSH.", "e": "scp -r ./build deploy@web01:/tmp/", "y": "Ek baar ka chhota copy; bade data ke liye rsync better hai."},
+    {"c": "rsync -avz src/ deploy@web01:/dst/", "w": "Synchronizes files, sending only differences, with compression.", "e": "rsync -avz ./site/ deploy@web01:/var/www/site/", "y": "Deploy aur backup ke liye, kyunki dobara chalane par sirf changes jate hain."},
+    {"c": "ssh -L 5433:localhost:5432 deploy@web01", "w": "Forwards a local port to a port on the remote host.", "e": "ssh -L 5433:localhost:5432 deploy@web01", "y": "Private database ko apne laptop se access karne ke liye."}
+  ],
+  "qa": [
+    {"q": "How does SSH key authentication work?", "a": "You create a key pair. The public key is placed in ~/.ssh/authorized_keys on the server. At login the server sends a challenge that only the private key can sign, and verifies the signature with the public key. The private key never leaves your machine.", "lv": "Basic"},
+    {"q": "Which permissions must SSH key files have?", "a": "~/.ssh must be 700, the private key 600, and authorized_keys 600. If the private key is group or world readable, ssh refuses to use it and the server rejects an authorized_keys file that is writable by others.", "lv": "Basic"},
+    {"q": "How do you disable root login and password login safely?", "a": "First confirm key login works for a normal user with sudo rights. Then in sshd_config set PermitRootLogin no and PasswordAuthentication no, run sshd -t, reload sshd, and keep the current session open until you have logged in again from a second terminal.", "lv": "Intermediate"},
+    {"q": "What are the most important sshd hardening settings?", "a": "PermitRootLogin no, PasswordAuthentication no, AllowUsers or AllowGroups to limit who may log in, MaxAuthTries 3, and a shorter ClientAliveInterval. Together they remove brute-force exposure and reduce the attack surface.", "lv": "Intermediate"},
+    {"q": "A host key verification failed warning appears. What does it mean?", "a": "The server's host key changed from the one stored in ~/.ssh/known_hosts. Either the server was reinstalled or someone is intercepting the connection. Verify the new fingerprint with the server owner before removing the old entry with ssh-keygen -R host.", "lv": "Advanced"},
+    {"q": "What is the difference between scp and rsync?", "a": "scp copies whole files every time. rsync compares both sides and transfers only differences, supports compression, resuming and deleting removed files with --delete, which makes it the right tool for repeated syncs and backups.", "lv": "Basic"},
+    {"q": "How do you connect to a server through a bastion host?", "a": "Either chain with -J: ssh -J bastion web01, or set ProxyJump bastion in the Host block in ~/.ssh/config. The bastion only needs to reach the target on port 22.", "lv": "Intermediate"},
+    {"q": "What does ssh -L 8080:localhost:80 user@host do?", "a": "It opens port 8080 on your machine and forwards it over SSH to port 80 on the remote host's loopback. Browsing http://localhost:8080 then reaches the remote web server without exposing it to the network.", "lv": "Intermediate"},
+    {"q": "Where are SSH login attempts logged?", "a": "In /var/log/auth.log on Debian family and /var/log/secure on RHEL family, and in the journal with journalctl -u ssh or -u sshd. Failed passwords, accepted keys and invalid users all appear there, which is how you spot brute-force attempts.", "lv": "Basic"},
+    {"q": "How do you run a single command on a remote host and get the output back?", "a": "ssh user@host 'command'. It runs without an interactive shell, returns the output and the exit status, which makes it the basis for loops over many servers in scripts.", "lv": "Basic"}
+  ],
+  "mcq": [
+    {"q": "Where does the server keep the public keys allowed to log in?", "o": ["/etc/ssh/ssh_host_key", "~/.ssh/authorized_keys", "~/.ssh/id_ed25519", "/etc/ssh/keys"], "a": 1, "e": "Each user's ~/.ssh/authorized_keys lists permitted public keys."},
+    {"q": "Which permission should a private key file have?", "o": ["644", "600", "755", "777"], "a": 1, "e": "Only the owner may read it; ssh refuses looser permissions."},
+    {"q": "Which directive disables root login over SSH?", "o": ["PermitRootLogin no", "AllowRoot no", "RootLogin off", "DenyUsers root"], "a": 0, "e": "PermitRootLogin controls root logins in sshd_config."},
+    {"q": "Which command tests sshd_config syntax?", "o": ["sshd -t", "ssh -t", "systemctl check sshd", "sshd --verify"], "a": 0, "e": "sshd -t validates the configuration before you reload."},
+    {"q": "Which command copies your public key to a server?", "o": ["ssh-copy-id user@host", "scp ~/.ssh/id_ed25519 user@host", "ssh-keygen --send", "ssh-add user@host"], "a": 0, "e": "ssh-copy-id appends the public key to authorized_keys."},
+    {"q": "What does ssh -L 5433:localhost:5432 user@db do?", "o": ["Forwards local port 5433 to port 5432 on the remote host", "Forwards remote 5433 to local 5432", "Creates a SOCKS proxy", "Copies a file"], "a": 0, "e": "-L is local forwarding: local port to remote address:port."},
+    {"q": "Which tool transfers only changed parts of files over SSH?", "o": ["scp", "rsync", "sftp", "cp"], "a": 1, "e": "rsync compares both sides and sends differences."},
+    {"q": "Which file lets you type ssh web01 instead of the full address?", "o": ["/etc/hosts only", "~/.ssh/config", "~/.ssh/known_hosts", "/etc/ssh/sshd_config"], "a": 1, "e": "Host blocks in ~/.ssh/config define short names and settings."},
+    {"q": "What does a host key verification failed message mean?", "o": ["Your key expired", "The server's host key changed", "The password is wrong", "The port is closed"], "a": 1, "e": "The stored fingerprint no longer matches the server's key."},
+    {"q": "Which command runs a single command on a remote host?", "o": ["ssh user@host 'uptime'", "ssh user@host --run uptime", "scp uptime user@host", "ssh -x user@host uptime"], "a": 0, "e": "A quoted command runs non-interactively and returns its output."}
+  ]
+}
