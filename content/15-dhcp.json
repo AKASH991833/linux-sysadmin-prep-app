@@ -1,0 +1,76 @@
+{
+  "id": "dhcp",
+  "title": "DHCP",
+  "icon": "wifi",
+  "level": "Intermediate",
+  "summary": "How a client gets an address, and how to read a lease file when it does not.",
+  "learn": [
+    {
+      "t": "DORA: the four packets behind every lease",
+      "d": "A DHCP client with no address sends a broadcast Discover. Any DHCP server replies with an Offer containing an address. The client answers with a Request for that offer, and the server confirms with an Acknowledge. That is DORA, and it all happens in a second or two on UDP ports 67 (server) and 68 (client).",
+      "b": {"cols": ["Step", "From client", "From server"], "rows": [["Discover", "Any DHCP server there?", "none"], ["Offer", "none", "Here is 192.168.1.57"], ["Request", "I will take it", "none"], ["Acknowledge", "none", "Lease confirmed, 24 hours"]]},
+      "ex": "$ sudo dhclient -v eth0",
+      "o": "DHCPDISCOVER on eth0 to 255.255.255.255 port 67\nDHCPOFFER of 192.168.1.57 from 192.168.1.1\nDHCPREQUEST for 192.168.1.57 on eth0\nDHCPACK of 192.168.1.57 from 192.168.1.1",
+      "h": "DORA yaad rakho: Discover, Offer, Request, Ack. Interview me ye sequence poochha jata hai, aur logs me bhi yahi chaar line dikhti hain."
+    },
+    {
+      "t": "A dhcpd.conf that actually works",
+      "d": "ISC dhcpd reads /etc/dhcp/dhcpd.conf. A subnet block defines the network, the range to hand out, the gateway and the DNS servers. default-lease-time and max-lease-time control how long a client keeps the address. Reservations use a host block with the MAC address so a printer or server always gets the same IP.",
+      "b": {"cols": ["Directive", "Meaning"], "rows": [["subnet 192.168.1.0 netmask 255.255.255.0", "Which network this applies to"], ["range 192.168.1.100 192.168.1.200", "Addresses available to clients"], ["option routers 192.168.1.1", "Default gateway handed out"], ["option domain-name-servers 192.168.1.10", "DNS servers handed out"], ["host printer { hardware ethernet ...; fixed-address ...; }", "Reservation"]]},
+      "ex": "$ cat /etc/dhcp/dhcpd.conf\nsubnet 192.168.1.0 netmask 255.255.255.0 {\n  range 192.168.1.100 192.168.1.200;\n  option routers 192.168.1.1;\n  option domain-name-servers 192.168.1.10;\n  default-lease-time 86400;\n}",
+      "o": "",
+      "h": "Range ke andar wahi IP do jo network me free ho. Gateway aur DNS batana mat bhoolo, warna client address le lega par internet nahi chalega."
+    },
+    {
+      "t": "Leases, renewals and the lease file",
+      "d": "A lease has a lifetime. At half of it the client asks to renew, and if the server agrees the lease extends without an interruption. /var/lib/dhcp/dhcpd.leases records every active lease, which is how you find which MAC has which IP. Deleting that file on a running server loses the record of who holds what.",
+      "b": {"cols": ["Task", "Where"], "rows": [["See active leases", "/var/lib/dhcp/dhcpd.leases"], ["Force a client to renew", "dhclient -r then dhclient"], ["Check server service", "systemctl status isc-dhcp-server"], ["Watch traffic", "tcpdump -i eth0 port 67 or 68"]]},
+      "ex": "$ grep -A3 'lease 192.168.1.120' /var/lib/dhcp/dhcpd.leases",
+      "o": "lease 192.168.1.120 {\n  starts 6 2026/12/27 04:12:01;\n  ends 0 2026/12/28 04:12:01;\n  hardware ethernet 3c:52:82:1a:9b:04;\n  client-hostname \"laptop-akash\";\n}",
+      "h": "Kaun kis IP par hai, ye lease file batati hai. IP conflict ho to yahan MAC dekh ke pata chalta hai kaun duplicate le raha hai."
+    },
+    {
+      "t": "Relay, and DHCP in a routed network",
+      "d": "DHCP Discover is a broadcast, so it does not cross routers. In a network with several subnets you run one DHCP server and a relay agent (dhcrelay, or ip helper-address on a router) on each subnet, which forwards the request with the client's subnet so the server picks the right range.",
+      "b": {"cols": ["Situation", "Solution"], "rows": [["One subnet", "DHCP server on that subnet"], ["Many subnets", "dhcrelay or ip helper-address per subnet"], ["Server in another VLAN", "Relay pointing at the server IP"], ["Static devices", "Reservation by MAC or static IP"]]},
+      "ex": "$ sudo dhcrelay -i eth1 192.168.1.10",
+      "o": "Internet Systems Consortium DHCP Relay Agent 4.4.1",
+      "h": "Broadcast router ke paar nahi jata, isliye dusre subnet me relay chahiye. Ye interview ka favourite follow-up sawaal hai."
+    }
+  ],
+  "commands": [
+    {"c": "dhclient -v eth0", "w": "Requests or renews a DHCP lease on an interface, verbosely.", "e": "sudo dhclient -v eth0", "y": "Interface ko DHCP se address dilane ke liye."},
+    {"c": "dhclient -r eth0", "w": "Releases the current lease on an interface.", "e": "sudo dhclient -r eth0", "y": "Naya address lene se pehle purana chhodne ke liye."},
+    {"c": "cat /var/lib/dhcp/dhcpd.leases", "w": "Shows every lease the DHCP server has handed out.", "e": "grep -B1 -A5 'hardware ethernet' /var/lib/dhcp/dhcpd.leases | head -20", "y": "Kaunsa MAC kaunsa IP le raha hai, ye dekhne ke liye."},
+    {"c": "systemctl status isc-dhcp-server", "w": "Shows whether the DHCP service is running and its recent log lines.", "e": "systemctl status isc-dhcp-server", "y": "Clients ko address nahi mil raha to pehle server ka status."},
+    {"c": "dhcpd -t", "w": "Tests the dhcpd configuration file for syntax errors.", "e": "sudo dhcpd -t -cf /etc/dhcp/dhcpd.conf", "y": "Config edit ke baad restart se pehle."},
+    {"c": "journalctl -u isc-dhcp-server -f", "w": "Follows DHCP server logs live.", "e": "journalctl -u isc-dhcp-server -f", "y": "Client request aa rahi hai ya nahi, live dekhne ke liye."},
+    {"c": "tcpdump -i eth0 port 67 or port 68", "w": "Captures DHCP traffic on an interface.", "e": "sudo tcpdump -i eth0 -nn port 67 or port 68", "y": "Jab pata nahi chal raha ki request server tak pahunch rahi hai ya nahi."},
+    {"c": "nmcli connection up eth0", "w": "Brings a NetworkManager connection up, which triggers a fresh DHCP request.", "e": "sudo nmcli connection up eth0", "y": "Desktop ya RHEL system par lease renew karne ka clean tarika."},
+    {"c": "ip -br addr", "w": "Confirms the address that was actually received.", "e": "ip -br addr", "y": "DHCP chalne ke baad address mila ya nahi, ye check karne ke liye."}
+  ],
+  "qa": [
+    {"q": "Explain DORA.", "a": "Discover: the client broadcasts looking for a server. Offer: a server offers an address and options. Request: the client asks for that specific offer. Acknowledge: the server confirms the lease. All four use UDP, server port 67 and client port 68.", "lv": "Basic"},
+    {"q": "Which ports does DHCP use?", "a": "UDP 67 on the server side and UDP 68 on the client side. DHCP is broadcast and connectionless, so it uses UDP rather than TCP.", "lv": "Basic"},
+    {"q": "What is a DHCP lease and what happens at renewal?", "a": "A lease is the time a client may keep an address. At 50% of the lease the client unicasts a renewal request to the server that gave it, and the server extends it. If that fails the client tries again later and finally rebinds to any server.", "lv": "Intermediate"},
+    {"q": "How do you give a printer the same IP every time?", "a": "Add a host block in dhcpd.conf with its MAC address and a fixed-address outside the dynamic range, or configure a static IP on the printer. A reservation keeps central management; a static IP removes the dependency on DHCP.", "lv": "Intermediate"},
+    {"q": "Where does dhcpd record leases and why does it matter?", "a": "In /var/lib/dhcp/dhcpd.leases. It tells you which MAC holds which address and when the lease ends, which is how you trace an IP conflict or find who is using a specific address.", "lv": "Intermediate"},
+    {"q": "DHCP works on one subnet but not another. Why?", "a": "DHCP Discover is a broadcast and routers do not forward broadcasts. The second subnet needs a relay agent (dhcrelay or ip helper-address) pointing at the DHCP server, and the server needs a subnet declaration for that network.", "lv": "Advanced"},
+    {"q": "What options does a DHCP server normally hand out besides an IP?", "a": "Subnet mask, default gateway (option 3), DNS servers (option 6), domain name (option 15), NTP servers (option 42) and lease time. Missing gateway or DNS options are the usual reason a client has an IP but no internet.", "lv": "Intermediate"},
+    {"q": "How do you troubleshoot a client that gets no address?", "a": "Check the link is up, watch with tcpdump or dhclient -v to see whether Discover goes out and an Offer returns, check the server service and its log, confirm the pool is not exhausted and the subnet declaration matches the VLAN, and check for a rogue DHCP server.", "lv": "Intermediate"},
+    {"q": "What is a rogue DHCP server and why is it dangerous?", "a": "An unauthorized DHCP server on the network hands out wrong gateways or DNS, which can blackhole traffic or intercept it. DHCP snooping on the switch and port security are the usual defences.", "lv": "Advanced"},
+    {"q": "Can one interface be both a DHCP client and have a static address?", "a": "Not for the same address on the same interface: it either uses DHCP or a static configuration. Servers normally use static addresses or DHCP reservations so their address never changes.", "lv": "Basic"}
+  ],
+  "mcq": [
+    {"q": "What is the correct order of DHCP messages?", "o": ["Discover, Offer, Request, Acknowledge", "Offer, Discover, Ack, Request", "Request, Offer, Discover, Ack", "Discover, Request, Offer, Ack"], "a": 0, "e": "DORA: Discover, Offer, Request, Acknowledge."},
+    {"q": "Which UDP ports does DHCP use?", "o": ["67 and 68", "53 and 54", "80 and 443", "123 and 124"], "a": 0, "e": "Server listens on 67, client on 68."},
+    {"q": "Which file records leases on an ISC DHCP server?", "o": ["/etc/dhcp/dhcpd.conf", "/var/lib/dhcp/dhcpd.leases", "/var/log/dhcpd.log", "/etc/dhcp/leases"], "a": 1, "e": "The lease database lives in /var/lib/dhcp/dhcpd.leases."},
+    {"q": "Which option tells clients the default gateway?", "o": ["option domain-name-servers", "option routers", "option subnet-mask", "option broadcast-address"], "a": 1, "e": "option routers carries the default gateway."},
+    {"q": "What is needed for DHCP to work across subnets?", "o": ["A second DHCP server", "A relay agent", "A DNS forwarder", "NAT"], "a": 1, "e": "Broadcasts do not cross routers, so a relay forwards the request."},
+    {"q": "Which command releases a DHCP lease on eth0?", "o": ["dhclient -r eth0", "dhclient -v eth0", "ip addr flush eth0", "systemctl stop dhcp"], "a": 0, "e": "-r releases the current lease."},
+    {"q": "What does a DHCP reservation match on?", "o": ["Hostname only", "MAC address", "IP address", "Username"], "a": 1, "e": "A host block pairs a MAC with a fixed address."},
+    {"q": "A client has an IP but no internet. What is the most likely DHCP cause?", "o": ["Wrong lease time", "Missing gateway or DNS option", "Wrong subnet mask only", "Server clock drift"], "a": 1, "e": "Without gateway or DNS options the client cannot route or resolve."},
+    {"q": "Which command tests dhcpd.conf syntax?", "o": ["dhcpd -t", "dhcpd --check", "isc-dhcp test", "named-checkconf"], "a": 0, "e": "dhcpd -t validates the configuration."},
+    {"q": "Which command shows DHCP traffic on an interface?", "o": ["tcpdump -i eth0 port 67 or port 68", "ss -u", "dig +trace", "ip route"], "a": 0, "e": "A capture on the DHCP ports shows Discover and Offer packets."}
+  ]
+}
