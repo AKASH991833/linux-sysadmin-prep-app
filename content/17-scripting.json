@@ -1,0 +1,76 @@
+{
+  "id": "scripting",
+  "title": "Shell Scripting",
+  "icon": "code",
+  "level": "Intermediate",
+  "summary": "Write scripts that fail loudly, quote their variables, and can be trusted on a production server.",
+  "learn": [
+    {
+      "t": "The skeleton of every script",
+      "d": "A script starts with a shebang line that names the interpreter, then does its work and exits with a status. Exit status 0 means success and anything else is a failure, available as $? after the command. chmod +x makes it runnable. Running bash script.sh works without the execute bit but ignores the shebang.",
+      "b": {"cols": ["Line", "Meaning"], "rows": [["#!/bin/bash", "Run with bash"], ["set -euo pipefail", "Stop on errors, unset variables, failed pipes"], ["echo \"start\"", "Print a message"], ["exit 0", "Success status"]]},
+      "ex": "$ cat backup.sh\n#!/bin/bash\nset -euo pipefail\ntar -czf /root/etc-$(date +%F).tar.gz /etc\necho \"backup done\"",
+      "o": "$ chmod +x backup.sh\n$ ./backup.sh\nbackup done",
+      "h": "Har script me shebang aur set -euo pipefail dalo. Iske bina ek command fail hoti hai aur script aage badh jati hai, jisse aadha kaam hota hai."
+    },
+    {
+      "t": "Variables, quoting and command substitution",
+      "d": "Assign without spaces: NAME=value. Read with $NAME or ${NAME}. Always quote variables in \"double quotes\" so spaces and empty values do not break the command. Command substitution uses $(command), and $(( )) does arithmetic. Single quotes keep everything literal, double quotes allow expansion.",
+      "b": {"cols": ["Syntax", "Does"], "rows": [["NAME=web01", "Assign a value (no spaces)"], ["\"$NAME\"", "Use it safely, spaces preserved"], ["$(date +%F)", "Run a command and use its output"], ["$((5+3))", "Arithmetic, gives 8"], ["${NAME:-default}", "Use default if empty"]]},
+      "ex": "$ HOST=web01\n$ echo \"Backing up $HOST on $(date +%F)\"",
+      "o": "Backing up web01 on 2026-12-28",
+      "h": "Variable ko hamesha double quotes me use karo. Bina quotes ke file name me space aate hi command toot jata hai, aur ye galti production me sabse zyada hoti hai."
+    },
+    {
+      "t": "Conditions and loops",
+      "d": "if checks the exit status of a test. Use [[ ]] in bash for string and file tests: -f file exists, -d directory, -z empty, -eq numeric equality, = string equality. Loops: for over a list, while until a condition fails, and case for matching patterns.",
+      "b": {"cols": ["Test", "True when"], "rows": [["-f /path", "It is a regular file"], ["-d /path", "It is a directory"], ["-z \"$VAR\"", "The string is empty"], ["\"$a\" -eq \"$b\"", "Numbers are equal"], ["\"$a\" = \"$b\"", "Strings are equal"]]},
+      "ex": "$ for h in web01 web02 db01; do\n    echo \"checking $h\"\n    ssh \"$h\" 'uptime' || echo \"$h unreachable\"\n  done",
+      "o": "checking web01\n 09:12:01 up 3 days,  1 user,  load average: 0.08, 0.03, 0.01\nchecking web02\nweb02 unreachable",
+      "h": "if ke andar [[ ]] use karo. -f file ke liye, -d folder ke liye, -z empty string ke liye. Loop se ek hi script me saare servers check ho jate hain."
+    },
+    {
+      "t": "Arguments, functions and safety",
+      "d": "Positional arguments are $1, $2 and so on, $# is the count and \"$@\" is all of them, quoted so each argument stays separate. A function groups reusable steps. trap runs cleanup on exit or on Ctrl+C. Redirecting 2>&1 captures errors in the same log, and 2>/dev/null hides them, which you should do only when you mean it.",
+      "b": {"cols": ["Piece", "Meaning"], "rows": [["$1, $2", "First and second argument"], ["$#", "Number of arguments"], ["\"$@\"", "All arguments, each quoted"], ["function name { }", "Reusable block"], ["trap cleanup EXIT", "Run cleanup on exit"]]},
+      "ex": "$ cat deploy.sh\n#!/bin/bash\nset -euo pipefail\nif [[ $# -lt 1 ]]; then\n  echo \"usage: $0 <version>\" >&2\n  exit 1\nfi\nVERSION=\"$1\"\necho \"deploying $VERSION\"",
+      "o": "$ ./deploy.sh\nusage: ./deploy.sh <version>\n$ ./deploy.sh v2.1\ndeploying v2.1",
+      "h": "Script ko argument chahiye to pehle check karo ki argument aaya hai. Usage message aur exit 1 dalne se aadha-adhoora kaam nahi hota."
+    }
+  ],
+  "commands": [
+    {"c": "chmod +x script.sh", "w": "Makes a script executable.", "e": "chmod +x deploy.sh", "y": "Script ko ./script.sh se chalane ke liye."},
+    {"c": "bash -n script.sh", "w": "Checks a script for syntax errors without running it.", "e": "bash -n deploy.sh", "y": "Production me chalane se pehle syntax check."},
+    {"c": "bash -x script.sh", "w": "Runs a script printing every command as it executes.", "e": "bash -x deploy.sh v2.1", "y": "Script kahan fail ho rahi hai, line by line dekhne ke liye."},
+    {"c": "set -euo pipefail", "w": "Makes the script exit on errors, unset variables and failed pipes.", "e": "set -euo pipefail", "y": "Har production script ki pehli line, silent failure rokne ke liye."},
+    {"c": "echo $?", "w": "Prints the exit status of the last command, 0 meaning success.", "e": "ls /nope; echo $?", "y": "Script me condition check karne ka basic tarika."},
+    {"c": "shellcheck script.sh", "w": "Lints a shell script and points out real bugs.", "e": "shellcheck deploy.sh", "y": "Quoting aur logic ki galtiyan pakadne ke liye, install karke use karo."},
+    {"c": "date +%F", "w": "Prints the date as YYYY-MM-DD, useful in file names.", "e": "tar -czf backup-$(date +%F).tar.gz /etc", "y": "Backup file ke naam me date dalne ke liye."},
+    {"c": "read -rp 'Continue? ' ans", "w": "Prompts and stores the typed answer in a variable.", "e": "read -rp 'Delete files? [y/N] ' ans", "y": "Destructive script me confirmation lene ke liye."},
+    {"c": "trap 'rm -f /tmp/lock' EXIT", "w": "Runs a command when the script exits, including on error.", "e": "trap 'rm -f /tmp/app.lock' EXIT", "y": "Lock file ya temp file cleanup ke liye."}
+  ],
+  "qa": [
+    {"q": "What is a shebang line and why does it matter?", "a": "The first line #!/bin/bash tells the kernel which interpreter runs the file when it is executed directly. Without it the file runs with the calling shell, which may be sh and may not support bash syntax.", "lv": "Basic"},
+    {"q": "What does set -euo pipefail do?", "a": "-e exits on any command failure, -u treats an unset variable as an error, -o pipefail makes a pipeline fail if any part fails rather than only the last. Together they stop a script from continuing after a hidden failure.", "lv": "Intermediate"},
+    {"q": "Why should variables be quoted?", "a": "An unquoted variable is word-split and glob-expanded, so a value with spaces or a * breaks the command or matches unexpected files. \"$VAR\" keeps it as one value, and \"$@\" keeps each argument separate.", "lv": "Basic"},
+    {"q": "What is the difference between $@ and $*?", "a": "\"$@\" expands to each argument as a separate word, which is what you almost always want. \"$*\" joins all arguments into one string. Unquoted both are subject to word splitting.", "lv": "Intermediate"},
+    {"q": "How do you check that a file exists in a script?", "a": "if [[ -f /path/file ]]; then ... fi for a regular file, -d for a directory, -e for existence of any type, and -r or -x for read and execute permission.", "lv": "Basic"},
+    {"q": "How do you loop over every .log file and compress it?", "a": "for f in /var/log/app/*.log; do gzip \"$f\"; done. Add [[ -e \"$f\" ]] || continue to handle the case where no file matches, since the glob then stays literal.", "lv": "Intermediate"},
+    {"q": "How do you make a script stop if any command fails, and log the error?", "a": "set -euo pipefail at the top, and redirect output to a log: exec >> /var/log/job.log 2>&1. Add a trap on ERR or EXIT to print which line failed, for example trap 'echo failed at line $LINENO' ERR.", "lv": "Intermediate"},
+    {"q": "How do you pass arguments to a script and validate them?", "a": "Read them as $1 and $2, count them with $#, and check before use: if [[ $# -lt 2 ]]; then echo \"usage: $0 src dst\" >&2; exit 1; fi. Always print usage to stderr and exit non-zero.", "lv": "Basic"},
+    {"q": "What does bash -x do and when is it useful?", "a": "It prints each command with its expanded arguments before running it, which shows exactly what the script is doing and where it stops. Use it on a failing script, and bash -n first to catch syntax errors.", "lv": "Basic"},
+    {"q": "Why is rm -rf $DIR dangerous in a script?", "a": "If DIR is empty or unset, the command becomes rm -rf / or rm -rf with the next word. Guard it: [[ -n \"$DIR\" && \"$DIR\" != \"/\" ]] || exit 1, and quote the variable. set -u also catches the unset case.", "lv": "Advanced"}
+  ],
+  "mcq": [
+    {"q": "Which line tells the system which interpreter runs a script?", "o": ["#!/bin/bash", "# bash", "/* bash */", "@bash"], "a": 0, "e": "The shebang is the first line, starting with #!."},
+    {"q": "Which command checks a script for syntax errors without running it?", "o": ["bash -x script.sh", "bash -n script.sh", "bash -e script.sh", "sh --test script.sh"], "a": 1, "e": "-n parses the script without executing it."},
+    {"q": "What does $? contain?", "o": ["The script name", "The number of arguments", "The exit status of the last command", "The current PID"], "a": 2, "e": "0 means success; non-zero means failure."},
+    {"q": "What does set -u do?", "o": ["Prints every command", "Treats unset variables as an error", "Enables debug output", "Disables pipes"], "a": 1, "e": "-u catches typo and unset-variable bugs early."},
+    {"q": "Which test is true when /etc/passwd is a regular file?", "o": ["[[ -d /etc/passwd ]]", "[[ -f /etc/passwd ]]", "[[ -x /etc/passwd ]]", "[[ -z /etc/passwd ]]"], "a": 1, "e": "-f tests for a regular file; -d is a directory."},
+    {"q": "How do you use the output of a command inside a string?", "o": ["$[command]", "$(command)", "`command`", "{command}"], "a": 1, "e": "$(command) is the modern command substitution syntax."},
+    {"q": "What does \"$@\" expand to?", "o": ["All arguments as one string", "Each argument as a separate word", "The script name", "The argument count"], "a": 1, "e": "Quoted $@ preserves argument boundaries."},
+    {"q": "Which command prints each executed line of a script?", "o": ["bash -x script.sh", "bash -n script.sh", "bash -v only", "set -e"], "a": 0, "e": "-x enables tracing with expanded arguments."},
+    {"q": "What does trap 'cleanup' EXIT do?", "o": ["Runs cleanup only on success", "Runs cleanup when the script exits for any reason", "Traps Ctrl+C only", "Ignores errors"], "a": 1, "e": "An EXIT trap runs on normal exit, error exit and signals."},
+    {"q": "Why is unquoted $VAR risky?", "o": ["It changes the variable", "Word splitting and globbing can break the command", "It is slower", "It hides errors"], "a": 1, "e": "Spaces and wildcards in the value are reinterpreted by the shell."}
+  ]
+}
