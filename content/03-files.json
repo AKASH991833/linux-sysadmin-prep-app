@@ -1,0 +1,75 @@
+{
+  "id": "files",
+  "title": "Files & Directories",
+  "icon": "file",
+  "level": "Basic",
+  "summary": "Create, copy, move, find and link files without breaking anything.",
+  "learn": [
+    {
+      "t": "Creating, copying and moving",
+      "d": "mkdir -p creates a whole path and does not complain if it already exists. cp copies, mv moves or renames, rm deletes. cp -a keeps permissions, ownership and timestamps, which is what you want when copying a service directory. rm -rf deletes without asking and never uses the trash.",
+      "b": {"cols": ["Command", "Does", "Danger"], "rows": [["mkdir -p a/b/c", "Create nested dirs", "None"], ["cp -a src dst", "Copy with attributes", "Overwrites dst"], ["mv a b", "Move or rename", "Overwrites b silently"], ["rm -rf dir", "Delete recursively", "No undo, no trash"]]},
+      "ex": "$ mkdir -p /srv/app/logs\n$ cp -a /etc/nginx /root/nginx-backup\n$ mv notes.txt notes-old.txt",
+      "o": "",
+      "h": "rm -rf ke baad kuch wapas nahi aata, koi recycle bin nahi hoti. Command chalane se pehle path ek baar padho, khaas kar jab variable ya * ho."
+    },
+    {
+      "t": "Hard links and symbolic links",
+      "d": "A hard link is a second name for the same inode: both names point to the same data, and deleting one keeps the data until the last name goes. A symbolic link is a small file that stores a path; if the target is deleted the link breaks. Symlinks can cross filesystems and can point to directories, hard links cannot.",
+      "b": {"cols": ["Feature", "Hard link", "Symbolic link"], "rows": [["Created by", "ln file link", "ln -s target link"], ["Points to", "Same inode", "A stored path"], ["Across filesystems", "No", "Yes"], ["If target is deleted", "Data still there", "Link breaks"], ["ls -l shows", "Same inode number", "l type and -> arrow"]]},
+      "ex": "$ ln -s /opt/app/current /usr/local/bin/app\n$ ls -l /usr/local/bin/app",
+      "o": "lrwxrwxrwx 1 root root 16 Dec 28 09:10 /usr/local/bin/app -> /opt/app/current",
+      "h": "Hard link = ek hi file ke do naam, data ek hi jagah. Soft link = shortcut jo path yaad rakhta hai, target hataya to link toot jata hai."
+    },
+    {
+      "t": "Finding files: find and locate",
+      "d": "find walks the tree live, so it is always correct and can act on what it finds with -exec. locate reads a database that updatedb refreshes, so it is fast but can be out of date. find with -mtime, -size, -user and -perm is the tool for real troubleshooting.",
+      "b": {"cols": ["Task", "find command"], "rows": [["Files over 100 MB", "find / -size +100M"], ["Changed in last 2 days", "find /var/log -mtime -2"], ["Owned by user akash", "find /home -user akash"], ["World-writable", "find / -perm -0002 -type f"]]},
+      "ex": "$ find /var/log -type f -size +50M -mtime -7",
+      "o": "/var/log/journal/system.journal",
+      "h": "find live search karta hai isliye slow par sahi. locate database se aata hai isliye fast par purana ho sakta hai, updatedb chalane ke baad fresh."
+    },
+    {
+      "t": "Archives: tar and gzip",
+      "d": "tar packs many files into one archive and can compress while doing it. -c creates, -x extracts, -t lists, -f names the file, -z gzip, -j bzip2, -J xz. A common backup command is tar -czf backup.tar.gz /etc, and a common safety habit is listing an archive with -t before extracting it.",
+      "b": {"cols": ["Flag", "Meaning"], "rows": [["-c", "Create an archive"], ["-x", "Extract an archive"], ["-t", "List contents"], ["-z", "Compress with gzip"], ["-f", "Archive file name (must come last)"]]},
+      "ex": "$ tar -czf /root/etc-$(date +%F).tar.gz /etc",
+      "o": "tar: Removing leading `/` from member names",
+      "h": "tar ke flags yaad rakhne ka tarika: c create, x extract, t list, f file. -f ke baad file ka naam hamesha last me likho."
+    }
+  ],
+  "commands": [
+    {"c": "ls -lah", "w": "Lists all files including hidden ones, with sizes in human units and permissions.", "e": "ls -lah /etc/ssh", "y": "Sabse zyada chalne wala command; hidden config files bhi dikhte hain."},
+    {"c": "cp -a src dst", "w": "Copies while preserving permissions, ownership, timestamps and symlinks.", "e": "cp -a /etc/nginx /root/nginx-backup", "y": "Backup lene ke liye, taaki restore ke baad permissions wapas set na karni pade."},
+    {"c": "mv src dst", "w": "Moves or renames a file or directory, across filesystems too.", "e": "mv app.log app.log.old", "y": "Log rotate manually karte waqt ya file rename karte waqt."},
+    {"c": "rm -rf dir", "w": "Deletes a directory and everything inside it without asking.", "e": "rm -rf /tmp/build-cache", "y": "Temp build folders saaf karne ke liye; production me path do baar check karo."},
+    {"c": "find / -size +100M", "w": "Searches the live filesystem for files bigger than 100 MB.", "e": "find /var -type f -size +100M 2>/dev/null", "y": "Disk full ho jaye to bade files dhoondhne ke liye."},
+    {"c": "ln -s target link", "w": "Creates a symbolic link pointing at the target path.", "e": "ln -s /opt/app/releases/v2 /opt/app/current", "y": "Deploy me current symlink ko naye release par point karna, rollback bas link badalna."},
+    {"c": "tar -czf out.tar.gz dir", "w": "Creates a gzip-compressed archive of a directory.", "e": "tar -czf /root/etc-backup.tar.gz /etc", "y": "Config ka quick backup lene ke liye, restore bhi ek command me."},
+    {"c": "tar -tzf out.tar.gz", "w": "Lists what is inside a compressed tar archive without extracting it.", "e": "tar -tzf /root/etc-backup.tar.gz | head", "y": "Extract karne se pehle dekh lo archive sahi hai aur paths expected hain."}
+  ],
+  "qa": [
+    {"q": "What is the difference between a hard link and a symbolic link?", "a": "A hard link is another name for the same inode, so the data lives until the last hard link is removed; it cannot cross filesystems or point to a directory. A symbolic link is a separate file that stores a path, so it can cross filesystems and point anywhere, but it breaks if the target is deleted.", "lv": "Basic"},
+    {"q": "Why is rm -rf considered dangerous?", "a": "It deletes recursively and forcefully: no prompt, no trash, no undo. A stray space or an empty variable in rm -rf $DIR / turns into deleting /. That is why admins read the command twice and prefer moving to a temp directory first.", "lv": "Basic"},
+    {"q": "What does cp -a do that cp -r does not?", "a": "cp -a is archive mode: it copies recursively and also preserves permissions, ownership, timestamps and symlinks as links. cp -r copies content but applies new timestamps and can follow or copy links differently.", "lv": "Intermediate"},
+    {"q": "How do you find files larger than 500 MB in /var?", "a": "find /var -type f -size +500M. Add 2>/dev/null to hide permission errors, and -exec ls -lh {} + to see them with sizes.", "lv": "Basic"},
+    {"q": "What is the difference between find and locate?", "a": "find reads the live filesystem every time, so results are current and it can filter by size, time, owner and permissions. locate searches a prebuilt database updated by updatedb, so it is much faster but can miss new files until the database refreshes.", "lv": "Basic"},
+    {"q": "How do you delete a file whose name starts with a dash?", "a": "Use a path prefix or the end-of-options marker: rm -- -weirdname or rm ./-weirdname. Without that the shell passes the name as an option and rm reports an invalid option.", "lv": "Intermediate"},
+    {"q": "What does the sticky bit on a shared directory do for file deletion?", "a": "It allows a user to delete or rename only files they own inside that directory, even if the directory is group or world writable. /tmp uses it so users cannot delete each other's temp files.", "lv": "Advanced"},
+    {"q": "How do you copy a file to 50 servers at once?", "a": "Loop over the host list with ssh and a here-document, or use a parallel tool: for h in $(cat hosts); do scp -q file root@$h:/tmp/; done. In real environments pssh, ansible or rsync over a loop is used, with SSH keys already in place.", "lv": "Intermediate"},
+    {"q": "What does tar -xzf backup.tar.gz do and where does it extract?", "a": "It extracts a gzip-compressed tar archive into the current directory, recreating the stored paths. Use -C /target to extract somewhere else, and tar -tzf first to check the paths inside, because a malicious archive can contain ../ paths.", "lv": "Intermediate"},
+    {"q": "How do you find and delete files older than 30 days safely?", "a": "First list them: find /var/log -type f -mtime +30. Then delete: find /var/log -type f -mtime +30 -delete. Running the listing step first is what keeps the delete step safe.", "lv": "Intermediate"}
+  ],
+  "mcq": [
+    {"q": "Which command creates a directory and its parents in one step?", "o": ["mkdir -p /a/b/c", "mkdir /a/b/c", "touch -p /a/b/c", "install -d only"], "a": 0, "e": "mkdir -p creates missing parents and does not fail if the path exists."},
+    {"q": "Which copy command preserves permissions, ownership and timestamps?", "o": ["cp -r", "cp -a", "cp -f", "cp -u"], "a": 1, "e": "cp -a is archive mode and preserves attributes."},
+    {"q": "A symbolic link whose target was deleted shows what behaviour?", "o": ["It points to the parent directory", "It becomes a broken link", "It is deleted automatically", "It restores the target"], "a": 1, "e": "A symlink stores a path; once the target is gone the link dangles."},
+    {"q": "Which command finds files bigger than 100 MB under /var?", "o": ["du -h /var --size 100M", "find /var -type f -size +100M", "ls -lS /var", "df -h /var"], "a": 1, "e": "find -size +100M matches files larger than 100 MB."},
+    {"q": "What does tar -tzf file.tar.gz do?", "o": ["Extracts the archive", "Lists the archive contents", "Tests the archive for corruption", "Compresses the archive"], "a": 1, "e": "-t lists, -z gzip, -f file."},
+    {"q": "Which command deletes a directory tree without prompting?", "o": ["rmdir -r dir", "rm -rf dir", "del -r dir", "unlink dir"], "a": 1, "e": "rm -r is recursive and -f removes prompts and missing-file errors."},
+    {"q": "How many hard links can one inode have?", "o": ["Exactly one", "Up to 16", "Many, limited by the filesystem", "Only two"], "a": 2, "e": "An inode stores a link count; the data goes away when the count reaches zero."},
+    {"q": "Which tool searches a prebuilt database instead of the live filesystem?", "o": ["find", "locate", "grep", "stat"], "a": 1, "e": "locate uses the updatedb database, so it is fast but can be stale."},
+    {"q": "What does ls -lah show that ls does not?", "o": ["Only directories", "Hidden files, long format and human-readable sizes", "Only the newest files", "Files with ACLs only"], "a": 1, "e": "-a includes dotfiles, -l long format, -h human sizes."},
+    {"q": "Which command removes a file named -rf.txt?", "o": ["rm -rf.txt", "rm -- -rf.txt", "rm '-rf.txt' only with sudo", "rmdir -rf.txt"], "a": 1, "e": "The -- marker ends option parsing so the name is treated as a file."}
+  ]
+}
