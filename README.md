@@ -42,6 +42,17 @@ Topics: Linux Basics · Filesystem Hierarchy · Files & Directories · File Perm
 
 Dark theme: ![Dark](screenshots/08-dark.png)
 
+## Download the Android app
+
+**[linux-prep-1.0.0.apk](https://github.com/AKASH991833/linux-sysadmin-prep-app/releases/download/v1.0.0/linux-prep-1.0.0.apk)** (265 KB) - open the link on the phone, download, and tap the file to install. Android may ask you to allow installs from this source; the app itself requests **no permissions at all** (the manifest has no `uses-permission` entries, not even INTERNET), so it cannot send anything anywhere.
+
+- Package `com.akash.linuxprep`, version 1.0.0 (versionCode 1)
+- minSdk 21 (Android 5.0 and newer), targetSdk 33
+- Signed with a release keystore; APK signature schemes v1, v2 and v3 all verify
+- Runs the same offline build as the web app: the whole site is bundled in the APK and served to the WebView from a local secure origin, so progress is saved on the device
+
+Build it yourself with `android/build.sh` (aapt2 -> javac -> d8 -> zipalign -> apksigner, no Gradle). It needs `ANDROID_BT` (build-tools), `ANDROID_JAR` (platform android.jar) and `KS_PATH`/`KS_PASS` for a keystore.
+
 ## Live app
 
 Open the GitHub Pages link at the top of this repository on a phone and add it to the home screen; it then runs full screen and offline.
