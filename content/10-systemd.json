@@ -1,0 +1,76 @@
+{
+  "id": "systemd",
+  "title": "systemd & Services",
+  "icon": "gear",
+  "level": "Intermediate",
+  "summary": "Units, targets, journal and the five systemctl commands that cover most of the job.",
+  "learn": [
+    {
+      "t": "Units: the objects systemd manages",
+      "d": "systemd manages units. A .service is a daemon, a .socket listens on behalf of a service, a .timer replaces cron for system jobs, a .mount is a mount point, a .target groups units for a boot state. Unit files from packages live in /usr/lib/systemd/system; your own and overrides go in /etc/systemd/system.",
+      "b": {"cols": ["Unit type", "What it is", "Example"], "rows": [["service", "A running daemon", "sshd.service"], ["socket", "Socket activation", "docker.socket"], ["timer", "Scheduled job", "logrotate.timer"], ["target", "Boot state group", "multi-user.target"], ["mount", "Mount point", "data.mount"]]},
+      "ex": "$ systemctl list-units --type=service --state=running",
+      "o": "  ssh.service        loaded active running OpenBSD Secure Shell server\n  cron.service       loaded active running Regular background program processing daemon\n  nginx.service      loaded active running A high performance web server",
+      "h": "Unit file ka naam hi service ka naam hota hai. sshd.service ko control karna hai to systemctl sshd kaafi hai, .service likhna optional hai."
+    },
+    {
+      "t": "The five commands that do most of the work",
+      "d": "systemctl start, stop, restart, status and enable. Start runs it now, enable makes it start at boot (and disable undoes that). restart stops and starts, reload re-reads configuration without dropping connections when the service supports it. A service can be active now but disabled at boot, which is a common surprise after a reboot.",
+      "b": {"cols": ["Command", "Effect", "Survives reboot?"], "rows": [["systemctl start nginx", "Start now", "No"], ["systemctl enable nginx", "Start at boot", "Not until next boot"], ["systemctl enable --now nginx", "Both at once", "Yes"], ["systemctl disable --now nginx", "Stop and remove from boot", "No"]]},
+      "ex": "$ systemctl enable --now nginx\n$ systemctl status nginx",
+      "o": "● nginx.service - A high performance web server\n     Loaded: loaded (/lib/systemd/system/nginx.service; enabled; vendor preset: enabled)\n     Active: active (running) since Sun 2026-12-28 09:12:44 IST",
+      "h": "Start aur enable alag cheez hain: start abhi chalata hai, enable reboot par chalata hai. Dono ek saath chahiye to enable --now use karo."
+    },
+    {
+      "t": "Writing your own unit file",
+      "d": "A minimal service unit has three sections. [Unit] holds the description and ordering, [Service] holds the command, the user to run as and the restart policy, [Install] says which target pulls it in. After creating or editing a unit, run systemctl daemon-reload, then enable and start it.",
+      "b": {"cols": ["Directive", "Meaning"], "rows": [["ExecStart", "Command to run"], ["User / Group", "Account the process runs as"], ["Restart=always", "Restart if it exits"], ["WantedBy=multi-user.target", "Start at normal boot"], ["EnvironmentFile", "Load variables from a file"]]},
+      "ex": "$ cat /etc/systemd/system/myapp.service\n[Unit]\nDescription=My App\nAfter=network.target\n\n[Service]\nUser=appuser\nExecStart=/opt/app/run.sh\nRestart=always\n\n[Install]\nWantedBy=multi-user.target",
+      "o": "",
+      "h": "Unit file likhne ke baad daemon-reload zaruri hai, warna systemd purani copy chalata rahega. Restart=always se crash hone par service apne aap wapas chalu ho jati hai."
+    },
+    {
+      "t": "journalctl: reading logs the systemd way",
+      "d": "journald collects logs from the kernel, services and the journal itself. journalctl -u service shows one service, -f follows live, --since and --until filter by time, -p err shows errors and worse, -b shows the current boot. Logs are binary and stored in /var/log/journal, and rsyslog can still write plain text files alongside.",
+      "b": {"cols": ["Command", "Shows"], "rows": [["journalctl -u nginx", "Logs for nginx"], ["journalctl -u nginx -f", "Follow live"], ["journalctl --since '1 hour ago'", "Last hour"], ["journalctl -p err -b", "Errors this boot"], ["journalctl -k", "Kernel messages"]]},
+      "ex": "$ journalctl -u nginx --since today | tail -5",
+      "o": "Dec 28 09:12:44 web01 systemd[1]: Started A high performance web server.\nDec 28 09:13:02 web01 nginx[1204]: 192.168.1.9 - - [28/Dec/2026:09:13:02 +0530] \"GET / HTTP/1.1\" 200",
+      "h": "Service ka log dekhna hai to journalctl -u <service> -f chalao. Ye live chalte hue dikhata hai, isliye restart ke baad turant error pakad me aa jata hai."
+    }
+  ],
+  "commands": [
+    {"c": "systemctl status nginx", "w": "Shows unit state, main PID, memory and the last log lines.", "e": "systemctl status nginx", "y": "Har service problem ka pehla step."},
+    {"c": "systemctl enable --now nginx", "w": "Enables the unit at boot and starts it immediately.", "e": "systemctl enable --now nginx", "y": "Naya service install karne ke baad ek hi command me dono kaam."},
+    {"c": "systemctl list-units --failed", "w": "Lists every unit that failed to start.", "e": "systemctl list-units --failed", "y": "Boot ke baad kuch chala nahi, to yahan dekho."},
+    {"c": "systemctl daemon-reload", "w": "Reloads unit files after you add or change one.", "e": "systemctl daemon-reload", "y": "Apni unit file likhne ya badalne ke baad zaruri."},
+    {"c": "systemctl get-default", "w": "Shows the default boot target.", "e": "systemctl get-default", "y": "Server graphical boot kar raha hai ya multi-user, ye check karne ke liye."},
+    {"c": "journalctl -u ssh -f", "w": "Follows the journal for one unit live.", "e": "journalctl -u ssh -f", "y": "Login fail ho raha hai to turant reason dikh jata hai."},
+    {"c": "journalctl -p err -b", "w": "Shows error-level messages from the current boot.", "e": "journalctl -p err -b", "y": "Morning health check me kya kya error aaye, ye dekhne ke liye."},
+    {"c": "systemctl mask firewalld", "w": "Prevents a unit from being started at all, even by another unit.", "e": "systemctl mask firewalld", "y": "Jab koi service bilkul nahi chalni chahiye, disable se bhi strong."},
+    {"c": "systemctl cat nginx", "w": "Prints the unit file and any drop-in overrides.", "e": "systemctl cat nginx", "y": "Kis file se service chal rahi hai, aur override kahan hai, ye dekhne ke liye."}
+  ],
+  "qa": [
+    {"q": "What is the difference between start and enable?", "a": "start runs the unit right now. enable creates the symlink so the unit starts at boot. A service can be running but disabled, which means it will not come back after a reboot, and enable --now does both.", "lv": "Basic"},
+    {"q": "How do you write and activate a custom systemd service?", "a": "Create /etc/systemd/system/myapp.service with [Unit], [Service] and [Install] sections, run systemctl daemon-reload, then systemctl enable --now myapp. Check it with systemctl status myapp and journalctl -u myapp.", "lv": "Intermediate"},
+    {"q": "Where do unit files live and which one wins?", "a": "Package units are in /usr/lib/systemd/system (or /lib/systemd/system), admin units in /etc/systemd/system. Files in /etc override files with the same name elsewhere, and drop-ins in /etc/systemd/system/<unit>.d/*.conf add or change individual settings.", "lv": "Intermediate"},
+    {"q": "What does systemctl daemon-reload do and when do you need it?", "a": "It makes systemd re-read unit files from disk. You need it after creating or editing any unit file. Without it systemd keeps using the old definition, so your change appears to do nothing.", "lv": "Basic"},
+    {"q": "How do you find why a service failed to start?", "a": "systemctl status <service> shows the exit code and last lines, journalctl -u <service> -b shows the full log for this boot, and systemctl list-units --failed lists everything broken. For config errors, run the binary by hand as the same user to see the raw error.", "lv": "Intermediate"},
+    {"q": "What is a systemd target and how does it relate to runlevels?", "a": "A target is a group of units that defines a system state. multi-user.target replaces runlevel 3 and graphical.target replaces runlevel 5. systemctl get-default shows the default, and systemctl set-default changes it.", "lv": "Intermediate"},
+    {"q": "What is the difference between restart and reload?", "a": "restart stops and starts the process, which drops connections and briefly stops service. reload asks the running process to re-read its configuration, keeping connections alive, but only works if the service supports it. systemctl reload-or-restart falls back safely.", "lv": "Intermediate"},
+    {"q": "How do you keep a service from starting at boot but still be able to start it manually?", "a": "systemctl disable <service> removes the boot symlink while leaving the unit available for manual start. systemctl mask goes further and blocks any start, including as a dependency.", "lv": "Intermediate"},
+    {"q": "What does journalctl -b -1 show?", "a": "The journal from the previous boot, which is how you investigate a crash or a service that failed before you logged in. -b 0 is the current boot, -b -2 the one before.", "lv": "Advanced"},
+    {"q": "Where does journald store logs and how do you make them persistent?", "a": "By default on many distributions the journal is volatile in /run/log/journal, so it is lost on reboot. Creating /var/log/journal (mkdir -p, then systemctl restart systemd-journald) makes it persistent and it survives restarts.", "lv": "Advanced"}
+  ],
+  "mcq": [
+    {"q": "Which command starts a service now and also at every boot?", "o": ["systemctl start nginx", "systemctl enable nginx", "systemctl enable --now nginx", "systemctl reload nginx"], "a": 2, "e": "enable --now enables the boot symlink and starts the unit immediately."},
+    {"q": "Where should an administrator put a custom unit file?", "o": ["/usr/lib/systemd/system", "/etc/systemd/system", "/var/lib/systemd", "/etc/init.d"], "a": 1, "e": "Admin units go in /etc/systemd/system and override package units."},
+    {"q": "Which command reloads unit files after you edit one?", "o": ["systemctl reload", "systemctl daemon-reload", "systemctl restart", "systemctl reset-failed"], "a": 1, "e": "daemon-reload makes systemd re-read unit files from disk."},
+    {"q": "Which command shows logs for one service only?", "o": ["journalctl -u nginx", "tail -f /var/log/nginx", "dmesg | grep nginx", "systemctl logs nginx"], "a": 0, "e": "-u filters the journal by unit."},
+    {"q": "What does systemctl mask do?", "o": ["Hides the service from listings", "Prevents the unit from starting at all", "Deletes the unit file", "Disables logging"], "a": 1, "e": "A masked unit is symlinked to /dev/null, so nothing can start it."},
+    {"q": "Which target is roughly equivalent to runlevel 3?", "o": ["graphical.target", "rescue.target", "multi-user.target", "poweroff.target"], "a": 2, "e": "multi-user.target is the non-graphical multi-user state."},
+    {"q": "Which directive in a unit file makes the service restart after a crash?", "o": ["Restart=always", "Type=simple", "After=network.target", "WantedBy=multi-user.target"], "a": 0, "e": "Restart controls automatic restart behaviour."},
+    {"q": "Which command lists failed units?", "o": ["systemctl --failed", "systemctl status all", "journalctl -p err", "systemctl list-jobs"], "a": 0, "e": "systemctl --failed (or list-units --failed) shows units in failed state."},
+    {"q": "What is a drop-in override?", "o": ["A copy of the unit in /etc with a new name", "A .conf file in <unit>.d that adds settings", "A script in /etc/init.d", "A journal filter"], "a": 1, "e": "Drop-ins in /etc/systemd/system/<unit>.d/*.conf override individual directives."},
+    {"q": "Which command shows kernel messages from the journal?", "o": ["journalctl -k", "journalctl -u kernel", "dmesg --journal only", "systemctl kernel"], "a": 0, "e": "journalctl -k shows kernel ring buffer messages."}
+  ]
+}
