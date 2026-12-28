@@ -1,0 +1,77 @@
+{
+  "id": "logs",
+  "title": "Logs",
+  "icon": "filetext",
+  "level": "Intermediate",
+  "summary": "Where every log lives, how rsyslog routes it, and how to stop logs filling the disk.",
+  "learn": [
+    {
+      "t": "Where logs live",
+      "d": "Almost everything is under /var/log. Debian family keeps general messages in /var/log/syslog and authentication in /var/log/auth.log; RHEL family uses /var/log/messages and /var/log/secure. Web servers keep their own directories such as /var/log/nginx. The kernel ring buffer is in dmesg, and journald keeps everything in a binary journal.",
+      "b": {"cols": ["File", "Contains"], "rows": [["/var/log/syslog", "General system messages (Debian)"], ["/var/log/messages", "General system messages (RHEL)"], ["/var/log/auth.log or secure", "Logins, sudo, SSH"], ["/var/log/nginx/", "Web server access and error logs"], ["/var/log/dmesg or journalctl -k", "Kernel messages"]]},
+      "ex": "$ ls -lh /var/log | head -5",
+      "o": "-rw-r----- 1 root adm   120K Dec 28 10:02 syslog\n-rw-r----- 1 root adm    48K Dec 28 10:01 auth.log\n-rw-r--r-- 1 root root   12K Dec 28 09:58 dpkg.log",
+      "h": "Log kahan hai ye jaan lo: Debian me syslog aur auth.log, RHEL me messages aur secure. Service ke apne log /var/log/<service>/ me hote hain."
+    },
+    {
+      "t": "Syslog priorities and facilities",
+      "d": "rsyslog sorts messages by facility (where it came from: auth, cron, daemon, kern, mail, user) and priority (how bad: debug, info, notice, warning, err, crit, alert, emerg). A rule like authpriv.* /var/log/auth.log sends every auth message to that file, and *.err sends errors and worse to another file.",
+      "b": {"cols": ["Priority", "Number", "Meaning"], "rows": [["debug", "7", "Verbose debugging"], ["info", "6", "Normal messages"], ["warning", "4", "Something odd"], ["err", "3", "An error happened"], ["crit", "2", "Critical condition"], ["emerg", "0", "System unusable"]]},
+      "ex": "$ cat /etc/rsyslog.d/50-default.conf",
+      "o": "auth,authpriv.*      /var/log/auth.log\n*.*;auth,authpriv.none  -/var/log/syslog\ncron.*               /var/log/cron.log\n*.=err               /var/log/errors.log",
+      "h": "Priority chhoti ho to serious. err se upar wale messages sabse pehle dekhne chahiye, kyunki wahi asli problem batate hain."
+    },
+    {
+      "t": "journalctl for service logs",
+      "d": "journald collects stdout and stderr from services along with metadata such as unit, PID and boot. journalctl -u service, -f to follow, --since and --until for time, -p for priority, -b for boot, -o json for structured output. On many systems the journal is volatile unless /var/log/journal exists.",
+      "b": {"cols": ["Command", "Shows"], "rows": [["journalctl -u nginx -f", "Follow one service"], ["journalctl --since '10 min ago'", "Recent entries"], ["journalctl -p err -b", "Errors this boot"], ["journalctl --disk-usage", "How much space the journal uses"], ["journalctl --vacuum-time=7d", "Delete entries older than 7 days"]]},
+      "ex": "$ journalctl -u ssh --since '1 hour ago' -p err",
+      "o": "Dec 28 09:44:02 web01 sshd[2241]: error: kex_exchange_identification: Connection closed by remote host",
+      "h": "Service ka log dekhna ho to journalctl -u <service> -f sabse fast hai. Disk bhare to --vacuum-time se purane entries hata do."
+    },
+    {
+      "t": "logrotate: stop logs eating the disk",
+      "d": "logrotate rotates logs so they do not grow forever. /etc/logrotate.conf holds defaults and /etc/logrotate.d/ holds per-application rules. Key options: daily or size, rotate N to keep N old files, compress to gzip old files, missingok to ignore a missing file, and postrotate to tell the service to reopen its log file.",
+      "b": {"cols": ["Option", "Meaning"], "rows": [["daily / weekly / size 100M", "When to rotate"], ["rotate 7", "Keep 7 old files"], ["compress", "gzip the rotated file"], ["missingok", "No error if the log is absent"], ["postrotate ... endscript", "Command after rotation, usually reload"]]},
+      "ex": "$ cat /etc/logrotate.d/nginx\n/var/log/nginx/*.log {\n  daily\n  rotate 14\n  compress\n  missingok\n  postrotate\n    systemctl reload nginx\n  endscript\n}",
+      "o": "",
+      "h": "Log file unlimited badhta hai to disk bhar jayegi. logrotate usko daily/weekly kaat ke compress karta hai, aur purane delete kar deta hai."
+    }
+  ],
+  "commands": [
+    {"c": "tail -f /var/log/syslog", "w": "Follows a log file live as new lines are written.", "e": "tail -f /var/log/nginx/error.log", "y": "Problem abhi ho rahi hai to live output dekho."},
+    {"c": "journalctl -u nginx -f", "w": "Follows the journal for one unit.", "e": "journalctl -u nginx -f", "y": "Service specific errors ke liye."},
+    {"c": "journalctl -p err -b", "w": "Shows error-level messages from the current boot.", "e": "journalctl -p err -b", "y": "Subah health check me errors dhoondhne ke liye."},
+    {"c": "journalctl --disk-usage", "w": "Shows how much space the journal is using.", "e": "journalctl --disk-usage", "y": "/var full ho jaye to pehle journal ka size dekho."},
+    {"c": "journalctl --vacuum-time=7d", "w": "Deletes journal entries older than seven days.", "e": "journalctl --vacuum-time=7d", "y": "Journal bada ho gaya to space free karne ke liye."},
+    {"c": "grep -i 'failed' /var/log/auth.log", "w": "Searches a log for a pattern, ignoring case.", "e": "grep -i 'failed password' /var/log/auth.log | tail -20", "y": "Login failures ya brute force attempt dhoondhne ke liye."},
+    {"c": "logrotate -d /etc/logrotate.conf", "w": "Dry run: shows what logrotate would do without changing anything.", "e": "logrotate -d /etc/logrotate.d/nginx", "y": "Config test karne ke liye rotation se pehle."},
+    {"c": "logrotate -f /etc/logrotate.d/nginx", "w": "Forces rotation now instead of waiting for the schedule.", "e": "logrotate -f /etc/logrotate.d/nginx", "y": "Jab log bahut bada ho gaya ho aur turant rotate karna ho."},
+    {"c": "dmesg -T | tail -20", "w": "Shows recent kernel messages with human-readable timestamps.", "e": "dmesg -T | tail -20", "y": "Disk errors, OOM kills aur driver messages ke liye."},
+    {"c": "du -sh /var/log/*", "w": "Shows the size of each log file and directory.", "e": "du -sh /var/log/* | sort -h | tail", "y": "Kaunsa log disk kha raha hai, ye pata karne ke liye."}
+  ],
+  "qa": [
+    {"q": "Where do you look for SSH login failures?", "a": "/var/log/auth.log on Debian family and /var/log/secure on RHEL family, or journalctl -u ssh -u sshd. Failed passwords, invalid users and accepted keys all appear there with the source IP.", "lv": "Basic"},
+    {"q": "What is the difference between syslog and the journal?", "a": "rsyslog writes plain text files under /var/log that you can grep and ship to a central server. journald stores structured binary entries with metadata such as unit, PID and boot, queried with journalctl. Many systems run both.", "lv": "Intermediate"},
+    {"q": "What are syslog priorities and which one should you alert on?", "a": "From least to most severe: debug, info, notice, warning, err, crit, alert, emerg. Alerting on err and above catches real failures without drowning in noise; warning is useful for trend review.", "lv": "Intermediate"},
+    {"q": "How does logrotate work?", "a": "A timer runs logrotate daily. It reads /etc/logrotate.conf and /etc/logrotate.d/*, and for each rule it renames the current log, optionally compresses it, keeps a set number of old files, and runs postrotate commands so the service reopens its log file.", "lv": "Intermediate"},
+    {"q": "A log file is huge but the service is still writing to it. Can you just delete it?", "a": "Deleting it leaves the space used until the service closes the file, because the process holds an open handle. Rotate it properly, or truncate it in place with : > /var/log/file.log, then fix the logrotate rule.", "lv": "Advanced"},
+    {"q": "How do you free space when /var/log is full?", "a": "Find the biggest files with du -sh /var/log/* | sort -h, check the journal with journalctl --disk-usage, trim it with journalctl --vacuum-time=7d, compress or delete old rotated files, and then fix the rotation policy so it does not happen again.", "lv": "Basic"},
+    {"q": "What is dmesg and why does it matter?", "a": "It is the kernel ring buffer: hardware detection, disk and filesystem errors, OOM kills, network link changes. dmesg -T gives readable timestamps. It is the first place to look for hardware-level problems that never reach an application log.", "lv": "Basic"},
+    {"q": "How do you send logs to a central server?", "a": "Configure rsyslog on the client with *.* @@logserver:514 for TCP, and on the server enable the UDP/TCP input modules and a template that writes per-host files. Central logging survives a server dying, which is why audits require it.", "lv": "Advanced"},
+    {"q": "What does postrotate do in a logrotate rule?", "a": "It runs commands after rotation, typically telling the service to reopen its log file so it writes to the new file instead of the renamed one. For nginx it is systemctl reload nginx; for rsyslog it is systemctl kill -s HUP rsyslog.", "lv": "Intermediate"},
+    {"q": "How do you watch a log for a pattern in real time?", "a": "tail -f /var/log/syslog | grep --line-buffered 'error'. The --line-buffered flag makes grep output immediately instead of buffering, which is what makes the pipe usable for live watching.", "lv": "Basic"}
+  ],
+  "mcq": [
+    {"q": "Which file holds authentication logs on RHEL family systems?", "o": ["/var/log/auth.log", "/var/log/secure", "/var/log/messages", "/var/log/syslog"], "a": 1, "e": "RHEL uses /var/log/secure; Debian uses auth.log."},
+    {"q": "Which command follows a service's log live?", "o": ["journalctl -u nginx -f", "journalctl -u nginx --list", "systemctl logs nginx", "tail /var/log/nginx"], "a": 0, "e": "-u selects the unit and -f follows."},
+    {"q": "Which syslog priority is the most severe?", "o": ["debug", "info", "err", "emerg"], "a": 3, "e": "emerg (0) means the system is unusable."},
+    {"q": "Which option in a logrotate rule keeps seven old files?", "o": ["rotate 7", "keep 7", "max 7", "save 7"], "a": 0, "e": "rotate N sets how many rotated files are retained."},
+    {"q": "Which command shows how much space the journal uses?", "o": ["journalctl --disk-usage", "du -sh /var/log/journal", "df -h", "journalctl --size"], "a": 0, "e": "journalctl --disk-usage reports the journal's size."},
+    {"q": "What happens if you delete an open log file instead of rotating it?", "o": ["Space is freed immediately", "Space stays used until the process closes the file", "The service crashes", "The file is recreated automatically"], "a": 1, "e": "The open handle keeps the blocks allocated."},
+    {"q": "Which command shows kernel messages with readable timestamps?", "o": ["dmesg -T", "journalctl -k --no-time", "cat /proc/kmsg -t", "tail -f /var/log/kern"], "a": 0, "e": "dmesg -T prints human-readable timestamps."},
+    {"q": "Which file configures per-application log rotation?", "o": ["/etc/logrotate.conf only", "/etc/logrotate.d/", "/etc/rsyslog.d/", "/var/log/rotate.conf"], "a": 1, "e": "Per-application rules live in /etc/logrotate.d/."},
+    {"q": "Which facility would you route to a separate file for login activity?", "o": ["kern", "cron", "authpriv", "mail"], "a": 2, "e": "authpriv carries security and authentication messages."},
+    {"q": "Which command deletes journal entries older than 7 days?", "o": ["journalctl --vacuum-time=7d", "journalctl --clean 7d", "rm -rf /var/log/journal/*", "logrotate -f journal"], "a": 0, "e": "--vacuum-time removes entries older than the given age."}
+  ]
+}
