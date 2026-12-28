@@ -1,0 +1,77 @@
+{
+  "id": "security",
+  "title": "Security & Hardening",
+  "icon": "shieldcheck",
+  "level": "Advanced",
+  "summary": "SELinux, sudo, auditd, fail2ban and the checklist that turns a fresh server into a defensible one.",
+  "learn": [
+    {
+      "t": "SELinux: labels, not just permissions",
+      "d": "SELinux is mandatory access control on RHEL family systems. Every file and process has a context label such as httpd_sys_content_t, and policy decides which process may touch which label. That is why a file can be 755 and still unreadable by the web server. Modes are enforcing (block and log), permissive (log only) and disabled.",
+      "b": {"cols": ["Command", "Does"], "rows": [["getenforce", "Current mode: Enforcing, Permissive or Disabled"], ["sestatus", "Full status including policy and mode"], ["ls -Z file", "Show the SELinux context"], ["restorecon -Rv /var/www", "Reset labels to policy defaults"], ["setenforce 0", "Switch to permissive until reboot"]]},
+      "ex": "$ ls -Z /var/www/html/index.html",
+      "o": "-rw-r--r--. root root unconfined_u:object_r:httpd_sys_content_t:s0 /var/www/html/index.html",
+      "h": "SELinux permission ke upar ek aur layer hai. File 755 hone ke baad bhi na khule to ls -Z se label dekho aur restorecon chalao."
+    },
+    {
+      "t": "sudo, least privilege and PAM",
+      "d": "Never work as root. Give people sudo with specific rules in /etc/sudoers.d, edited with visudo. PAM controls authentication: pam_faillock or pam_tally2 lock an account after repeated failures, pwquality enforces password strength, and access.conf can restrict who may log in at all. Group-based sudo is easier to audit than per-user rules.",
+      "b": {"cols": ["Control", "Where"], "rows": [["Who may sudo", "/etc/sudoers, /etc/sudoers.d/"], ["Lockout after failures", "pam_faillock (faillock --user)"], ["Password rules", "/etc/security/pwquality.conf"], ["Login restrictions", "/etc/security/access.conf"]]},
+      "ex": "$ cat /etc/sudoers.d/devops\n%devops ALL=(ALL) NOPASSWD: /bin/systemctl restart nginx, /bin/systemctl status nginx",
+      "o": "",
+      "h": "Sudo rule me sirf wahi command do jo kaam ke liye chahiye. Poora ALL dene se ek developer galti se poora server badal sakta hai."
+    },
+    {
+      "t": "auditd: who changed what",
+      "d": "auditd records security-relevant events at the kernel level: file changes, privilege use, logins, failed access. Rules live in /etc/audit/rules.d. ausearch queries the audit log and aureport summarises it. Watching /etc/passwd, /etc/sudoers and the sudo binary is the standard starting point for compliance.",
+      "b": {"cols": ["Task", "Command"], "rows": [["Watch a file", "auditctl -w /etc/passwd -p wa -k passwd_changes"], ["Search by key", "ausearch -k passwd_changes"], ["Summary report", "aureport --summary"], ["List rules", "auditctl -l"]]},
+      "ex": "$ ausearch -k passwd_changes -i | tail -5",
+      "o": "type=SYSCALL msg=audit(1766894321.412:88): arch=c000003e syscall=257 success=yes ... comm=\"useradd\" key=\"passwd_changes\"",
+      "h": "Kisi ne /etc/passwd chheda, kab aur kaun, ye auditd batata hai. Compliance audit me yahi proof kaam aata hai."
+    },
+    {
+      "t": "The hardening checklist",
+      "d": "A fresh server needs a short, repeatable list: patch packages, create a non-root sudo user, disable root SSH and password auth, allow only needed ports, enable SELinux or AppArmor, set NTP, enable auditd, install fail2ban for SSH, remove unused services, and back up /etc. Every item is checkable, which is what makes it useful in an interview.",
+      "b": {"cols": ["Area", "Action"], "rows": [["Patches", "apt upgrade or dnf update weekly"], ["SSH", "PermitRootLogin no, PasswordAuthentication no"], ["Firewall", "Default deny, allow only needed ports"], ["Accounts", "No shared accounts, sudo group only"], ["Services", "systemctl disable unused ones"], ["Monitoring", "auditd, fail2ban, central logs"]]},
+      "ex": "$ find / -xdev -perm -4000 -type f 2>/dev/null",
+      "o": "/usr/bin/passwd\n/usr/bin/sudo\n/usr/bin/su\n/usr/bin/mount",
+      "h": "Hardening ek checklist hai, ek din ka kaam nahi. Har server par wahi list chalao, phir likh ke rakho ki kya kiya."
+    }
+  ],
+  "commands": [
+    {"c": "getenforce", "w": "Prints the current SELinux mode.", "e": "getenforce", "y": "Permission ke bawajood access na mile to pehle ye dekho."},
+    {"c": "ls -Z /var/www/html", "w": "Shows SELinux contexts of files.", "e": "ls -Z /var/www/html", "y": "Web server file na padh paye to label check karne ke liye."},
+    {"c": "restorecon -Rv /var/www", "w": "Restores the default SELinux labels recursively.", "e": "restorecon -Rv /var/www", "y": "File copy karne ke baad labels galat ho jate hain, unhe theek karne ke liye."},
+    {"c": "ausearch -k passwd_changes", "w": "Searches audit logs for events with a given key.", "e": "ausearch -k passwd_changes -i", "y": "Kisne user add ya password change kiya, ye pata karne ke liye."},
+    {"c": "aureport --summary", "w": "Summarises audit events by type.", "e": "aureport --summary", "y": "Din bhar me kitne logins, failures aur policy violations hue."},
+    {"c": "fail2ban-client status sshd", "w": "Shows banned IPs and current failure counts for a jail.", "e": "fail2ban-client status sshd", "y": "SSH par brute force ho raha ho to bans dekhne ke liye."},
+    {"c": "find / -xdev -perm -4000 -type f 2>/dev/null", "w": "Lists setuid binaries on the root filesystem.", "e": "find / -xdev -perm -4000 -type f 2>/dev/null", "y": "Unexpected setuid binary security risk hoti hai, audit ke liye."},
+    {"c": "faillock --user akash", "w": "Shows failed login attempts and lock status for a user.", "e": "faillock --user akash", "y": "Account lock ho gaya ho to reason dekhne ke liye."},
+    {"c": "ss -tulpn", "w": "Lists every listening port so you can spot services you did not intend to expose.", "e": "ss -tulpn", "y": "Hardening ke baad sirf zaruri ports khule hain, ye confirm karne ke liye."},
+    {"c": "systemctl list-unit-files --state=enabled", "w": "Lists services that start at boot.", "e": "systemctl list-unit-files --state=enabled", "y": "Kaunsi unused service boot par chal rahi hai, ye hatane ke liye."}
+  ],
+  "qa": [
+    {"q": "What is SELinux and why does a file with 755 still get permission denied?", "a": "SELinux is mandatory access control: each process and file has a security context, and policy decides whether that process may access that label. A file can have the right Unix permissions but the wrong label, for example a file copied into /var/www with a home directory label, so the web server is denied. ls -Z shows the label and restorecon fixes it.", "lv": "Advanced"},
+    {"q": "What is the difference between enforcing and permissive mode?", "a": "Enforcing blocks the action and logs it. Permissive only logs what would have been blocked. Permissive is for troubleshooting and building policy; a production server should be enforcing.", "lv": "Intermediate"},
+    {"q": "How do you harden SSH on a new server?", "a": "Create a non-root user with sudo, install your public key, verify key login works, then set PermitRootLogin no, PasswordAuthentication no, and AllowUsers or AllowGroups. Check with sshd -t, reload sshd, and keep the current session open until you have logged in again.", "lv": "Intermediate"},
+    {"q": "What is the principle of least privilege and how do you apply it with sudo?", "a": "Give each account only the access it needs for its job. In practice: no shared accounts, no direct root login, sudo rules scoped to specific commands or services in /etc/sudoers.d, and service accounts with nologin shells that own only their own files.", "lv": "Basic"},
+    {"q": "What does auditd do and what would you watch first?", "a": "It records security-relevant kernel events to /var/log/audit/audit.log. Start with watches on /etc/passwd, /etc/shadow, /etc/sudoers, the sudo binary and privileged command execution. ausearch and aureport query and summarise the records.", "lv": "Advanced"},
+    {"q": "How do you find setuid binaries and why do they matter?", "a": "find / -xdev -perm -4000 -type f 2>/dev/null. A setuid root binary runs with root privileges, so a bug or a shell escape in one is a privilege escalation path. Compare the list against a known-good baseline and remove the setuid bit where it is not needed.", "lv": "Advanced"},
+    {"q": "What does fail2ban do?", "a": "It watches log files for repeated failures, such as SSH password failures, and adds temporary firewall rules to block the source IP. Jails are configured in /etc/fail2ban/jail.local, and fail2ban-client status sshd shows bans.", "lv": "Intermediate"},
+    {"q": "How do you check for world-writable files and why are they a risk?", "a": "find / -xdev -type f -perm -0002 2>/dev/null. Any user can modify them, so an attacker can change content a service later runs or reads. Outside /tmp they should be fixed or justified.", "lv": "Intermediate"},
+    {"q": "What is PAM and where would you use it?", "a": "Pluggable Authentication Modules is the layer that handles authentication for login, sshd, sudo and su. You configure it in /etc/pam.d to add password quality rules, account lockout after failed attempts, MFA or access time restrictions.", "lv": "Advanced"},
+    {"q": "What would you check on a server you suspect is compromised?", "a": "Do not trust the box: check auth logs for unexpected logins, last and lastlog, new or modified setuid files, cron entries, listening ports and established connections, /etc/passwd changes, and running processes with deleted binaries. Capture evidence before rebooting, then rebuild from a known-good image rather than cleaning in place.", "lv": "Advanced"}
+  ],
+  "mcq": [
+    {"q": "Which command shows the current SELinux mode?", "o": ["sestatus -m", "getenforce", "selinux --status", "setenforce"], "a": 1, "e": "getenforce prints Enforcing, Permissive or Disabled."},
+    {"q": "Which command restores default SELinux labels recursively?", "o": ["chcon -R", "restorecon -Rv", "semanage reset", "setenforce 1"], "a": 1, "e": "restorecon resets labels to the policy defaults."},
+    {"q": "What does permissive mode do?", "o": ["Blocks and logs violations", "Logs violations without blocking", "Disables SELinux", "Enforces only for root"], "a": 1, "e": "Permissive logs what enforcing would have denied."},
+    {"q": "Which command lists setuid files on the root filesystem?", "o": ["find / -xdev -perm -4000 -type f", "find / -perm -2000", "ls -lR / | grep s", "getfacl -R /"], "a": 0, "e": "-4000 matches the setuid bit."},
+    {"q": "Which tool records kernel-level security events for auditing?", "o": ["syslog-ng", "auditd", "logrotate", "fail2ban"], "a": 1, "e": "auditd writes audit records for security-relevant events."},
+    {"q": "Which command searches audit records by key?", "o": ["ausearch -k key", "auditctl -l", "aureport -k", "grep audit"], "a": 0, "e": "ausearch -k filters by the rule key."},
+    {"q": "What does fail2ban do?", "o": ["Scans files for malware", "Bans IPs after repeated failed logins", "Enforces password complexity", "Encrypts the disk"], "a": 1, "e": "It watches logs and adds temporary firewall blocks."},
+    {"q": "Which directive disables SSH password authentication?", "o": ["PasswordAuthentication no", "PermitEmptyPasswords no", "ChallengeResponseAuthentication yes", "UsePAM no"], "a": 0, "e": "It forces key-based authentication only."},
+    {"q": "Why are world-writable files outside /tmp a risk?", "o": ["They use more disk", "Any user can modify content a service trusts", "They cannot be backed up", "They break SELinux"], "a": 1, "e": "A writable file a privileged service reads is an escalation path."},
+    {"q": "Which command lists services enabled at boot?", "o": ["systemctl list-unit-files --state=enabled", "systemctl list-units", "service --status-all", "ps aux"], "a": 0, "e": "It shows unit files enabled for start at boot."}
+  ]
+}
