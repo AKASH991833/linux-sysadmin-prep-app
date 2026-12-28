@@ -1,0 +1,76 @@
+{
+  "id": "networking",
+  "title": "Networking",
+  "icon": "network",
+  "level": "Intermediate",
+  "summary": "IP, routes, DNS lookups and the commands that answer is the server reachable and who is listening on that port.",
+  "learn": [
+    {
+      "t": "Address, mask, gateway, DNS: the four things every host needs",
+      "d": "An IP address identifies the host, the subnet mask decides which addresses are local, the default gateway is where traffic goes when the destination is not local, and DNS resolves names to addresses. Without a correct gateway you can reach your own subnet but nothing outside it; without DNS you can reach IPs but not names.",
+      "b": {"cols": ["Setting", "Example", "Checked with"], "rows": [["IP + mask", "192.168.1.50/24", "ip addr"], ["Gateway", "192.168.1.1", "ip route"], ["DNS server", "8.8.8.8", "cat /etc/resolv.conf"], ["Hostname", "web01", "hostnamectl"]]},
+      "ex": "$ ip -br addr\n$ ip route",
+      "o": "lo               UNKNOWN        127.0.0.1/8 ::1/128\neth0             UP             192.168.1.50/24\n\ndefault via 192.168.1.1 dev eth0 proto dhcp metric 100\n192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.50",
+      "h": "Chaar cheez check karo: IP, mask, gateway, DNS. Inme se ek bhi galat ho to 'network down' lagta hai jabki baaki sab theek hota hai."
+    },
+    {
+      "t": "Ports, listening sockets and ss",
+      "d": "A service listens on a port, for example SSH on 22 and HTTPS on 443. ss shows sockets: -t TCP, -u UDP, -l listening, -p process, -n numeric. If a service is running but the port is not listening, the service never bound; if it listens only on 127.0.0.1 it is not reachable from outside.",
+      "b": {"cols": ["State", "Meaning"], "rows": [["LISTEN", "Waiting for connections"], ["ESTAB", "Connection established"], ["TIME-WAIT", "Closed, waiting to expire"], ["127.0.0.1:22", "Local only, not reachable remotely"], ["0.0.0.0:80", "All IPv4 addresses"]]},
+      "ex": "$ ss -tulpn",
+      "o": "Netid State  Local Address:Port  Process\nudp   UNCONN 127.0.0.53:53       systemd-resolve\ntcp   LISTEN 0.0.0.0:22           sshd\ntcp   LISTEN 0.0.0.0:80           nginx",
+      "h": "Service chal rahi hai par port nahi khul raha? ss se dekho ki wo 127.0.0.1 par to nahi baithi. Wahi 90% 'service down' cases ka reason hota hai."
+    },
+    {
+      "t": "Troubleshooting in layers",
+      "d": "Work outward: is the interface up (ip link), does it have an address (ip addr), is the route right (ip route), can you reach the gateway (ping), can you resolve names (dig), can you reach the port (nc -zv or curl). Each step isolates one layer, so you never guess.",
+      "b": {"cols": ["Question", "Command"], "rows": [["Is the link up?", "ip link show eth0"], ["Do I have an IP?", "ip -br addr"], ["Is the route correct?", "ip route get 8.8.8.8"], ["Does DNS work?", "dig google.com"], ["Is the port open?", "nc -zv host 443"]]},
+      "ex": "$ ip route get 8.8.8.8",
+      "o": "8.8.8.8 via 192.168.1.1 dev eth0 src 192.168.1.50 uid 0",
+      "h": "Layer by layer chalo: link, IP, route, DNS, port. Ek saath sab check karne se pata nahi chalta ki problem kahan hai."
+    },
+    {
+      "t": "Names: /etc/hosts, resolv.conf and DNS order",
+      "d": "Name resolution order is controlled by /etc/nsswitch.conf, normally files then dns, so /etc/hosts wins over DNS. /etc/resolv.conf lists the DNS servers. On systems with systemd-resolved or NetworkManager, resolv.conf is generated, so edit the source configuration instead of the file itself.",
+      "b": {"cols": ["File", "Purpose"], "rows": [["/etc/hosts", "Static name to IP mappings, checked first"], ["/etc/resolv.conf", "DNS servers and search domains"], ["/etc/nsswitch.conf", "Order of lookup sources"], ["/etc/hostname", "This machine's name"]]},
+      "ex": "$ cat /etc/hosts",
+      "o": "127.0.0.1   localhost\n192.168.1.20 db01 db01.internal",
+      "h": "Hosts file DNS se pehle padhi jati hai. Isliye test ke liye entry dalna kaam karta hai, par production me ye hidden configuration ban jati hai."
+    }
+  ],
+  "commands": [
+    {"c": "ip -br addr", "w": "Shows every interface with its state and addresses on one line each.", "e": "ip -br addr", "y": "IP kya hai aur interface up hai ya nahi, ek nazar me."},
+    {"c": "ip route", "w": "Shows the routing table including the default gateway.", "e": "ip route", "y": "Bahar ka traffic kahan se jayega, ye check karne ke liye."},
+    {"c": "ss -tulpn", "w": "Lists listening TCP and UDP ports with the owning process.", "e": "ss -tulpn", "y": "Kaunsi service kis port par hai, aur port khula hai ya nahi."},
+    {"c": "ping -c 4 8.8.8.8", "w": "Sends four ICMP echo requests to test basic reachability.", "e": "ping -c 4 8.8.8.8", "y": "Internet reachable hai ya nahi; ping band ho to bhi port check karo, kai servers ICMP block karte hain."},
+    {"c": "dig +short example.com", "w": "Resolves a name and prints only the answer record.", "e": "dig +short example.com", "y": "DNS sahi kaam kar raha hai ya nahi, aur kaunsa IP mil raha hai."},
+    {"c": "dig @8.8.8.8 example.com", "w": "Asks a specific DNS server, bypassing the local resolver.", "e": "dig @8.8.8.8 example.com", "y": "Local DNS galat jawab de raha hai to public DNS se compare karne ke liye."},
+    {"c": "nc -zv host 443", "w": "Tries a TCP connection to a host and port and reports success or refusal.", "e": "nc -zv db01 3306", "y": "Port khula hai ya firewall block kar raha hai, ye confirm karne ke liye."},
+    {"c": "traceroute -n 8.8.8.8", "w": "Shows each hop a packet takes toward the destination.", "e": "traceroute -n 8.8.8.8", "y": "Kahin packet ruk raha hai to kaunsa hop hai, ye pata karne ke liye."},
+    {"c": "nmcli device status", "w": "Shows NetworkManager devices and their connection state.", "e": "nmcli device status", "y": "RHEL family me interface up hai par connection nahi, ye dekhne ke liye."}
+  ],
+  "qa": [
+    {"q": "How do you check the IP address of a Linux server?", "a": "ip -br addr shows all interfaces with addresses in one line each, and ip addr show eth0 gives full detail for one interface. ifconfig is the old command and is not installed by default on modern systems.", "lv": "Basic"},
+    {"q": "A server cannot reach the internet but can ping its gateway. What do you check?", "a": "Check the default route with ip route, DNS with dig or cat /etc/resolv.conf, and whether a firewall or proxy blocks outbound traffic. If DNS fails, IPs still work; if the route is missing, nothing outside the subnet works.", "lv": "Intermediate"},
+    {"q": "How do you find which process is listening on port 8080?", "a": "ss -tulpn | grep 8080 shows the socket with the process name and PID when run as root. lsof -i :8080 is the alternative, and fuser 8080/tcp names the PID too.", "lv": "Basic"},
+    {"q": "What is the difference between a listening socket on 127.0.0.1 and on 0.0.0.0?", "a": "127.0.0.1 only accepts connections from the same machine; 0.0.0.0 accepts on every IPv4 address, so it is reachable from the network if the firewall allows it. A service that works locally but not remotely is usually bound to 127.0.0.1.", "lv": "Intermediate"},
+    {"q": "What is the difference between TCP and UDP?", "a": "TCP is connection-oriented: handshake, ordered delivery, retransmission, used by SSH, HTTP and databases. UDP is connectionless with no delivery guarantee, used where speed matters more, such as DNS queries, DHCP, NTP and VoIP.", "lv": "Basic"},
+    {"q": "What does a subnet mask do?", "a": "It separates the network part of an address from the host part, which decides whether a destination is local or must go through the gateway. /24 means the first 24 bits are the network, leaving 254 usable host addresses.", "lv": "Basic"},
+    {"q": "How do you add an IP address to an interface temporarily?", "a": "ip addr add 192.168.1.60/24 dev eth0, and bring the link up with ip link set eth0 up. It is lost on reboot; for a permanent change use nmcli or the distribution's network configuration.", "lv": "Intermediate"},
+    {"q": "What is the difference between ping failing and a port being closed?", "a": "Ping uses ICMP and many servers and firewalls drop it, so a failed ping proves little. A closed port refuses the TCP connection, which you test with nc -zv host port or curl -v telnet-style. Testing the actual port is the reliable check.", "lv": "Intermediate"},
+    {"q": "How do you capture traffic on an interface?", "a": "tcpdump -i eth0 -nn port 80 prints packets for that port without resolving names. Add -w file.pcap to save for Wireshark, and -c 100 to stop after 100 packets. On busy links always filter, or you will drown in output.", "lv": "Advanced"},
+    {"q": "What is NIC bonding and when do you use it?", "a": "Bonding combines two or more network interfaces into one logical interface for redundancy or throughput. Mode 1 (active-backup) survives a cable or switch port failure, mode 4 (802.3ad LACP) aggregates bandwidth when the switch supports it. It is configured in NetworkManager or with the bonding kernel module.", "lv": "Advanced"}
+  ],
+  "mcq": [
+    {"q": "Which command shows listening TCP ports with process names?", "o": ["ss -tulpn", "ip addr", "netstat -r", "tcpdump -i any"], "a": 0, "e": "ss -tulpn lists TCP and UDP listening sockets with the owning process."},
+    {"q": "Which command shows the default gateway?", "o": ["ip addr", "ip route", "ip link", "hostname -i"], "a": 1, "e": "The routing table contains the default via entry."},
+    {"q": "What does a service bound to 127.0.0.1:5432 mean?", "o": ["It accepts connections from anywhere", "It accepts connections only from the local machine", "It is not running", "It listens on IPv6 only"], "a": 1, "e": "The loopback address is reachable only from the same host."},
+    {"q": "Which tool asks a specific DNS server for a record?", "o": ["dig @8.8.8.8 example.com", "ping 8.8.8.8", "ip route get 8.8.8.8", "ss -d 8.8.8.8"], "a": 0, "e": "dig @server queries that server directly."},
+    {"q": "Which command tests whether a TCP port is open?", "o": ["ping host", "nc -zv host 443", "traceroute host", "ip link show"], "a": 1, "e": "nc opens a TCP connection to that port and reports success or refusal."},
+    {"q": "What does /24 in 192.168.1.0/24 mean?", "o": ["24 usable hosts", "First 24 bits are the network", "24 gateways allowed", "VLAN 24"], "a": 1, "e": "The prefix length counts network bits, leaving 8 host bits."},
+    {"q": "Which file is consulted before DNS for name resolution?", "o": ["/etc/resolv.conf", "/etc/hosts", "/etc/nsswitch.conf", "/etc/hostname"], "a": 1, "e": "nsswitch.conf orders files before dns, so /etc/hosts wins."},
+    {"q": "Which command shows the path packets take to a destination?", "o": ["ping", "traceroute", "dig", "ss"], "a": 1, "e": "traceroute prints each hop along the route."},
+    {"q": "Which protocol is used by SSH?", "o": ["UDP", "TCP", "ICMP", "Both TCP and UDP"], "a": 1, "e": "SSH runs over TCP port 22."},
+    {"q": "A server pings its gateway but not 8.8.8.8. What is the most likely cause?", "o": ["The NIC is down", "No default route or an upstream firewall", "DNS is misconfigured", "The hosts file is empty"], "a": 1, "e": "Local subnet works, so routing or an upstream block is the issue; DNS affects names, not IP pings."}
+  ]
+}
