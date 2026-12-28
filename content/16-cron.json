@@ -1,0 +1,76 @@
+{
+  "id": "cron",
+  "title": "Cron & Scheduling",
+  "icon": "clock",
+  "level": "Intermediate",
+  "summary": "Five fields, one PATH problem, and the systemd timer that replaces cron on modern systems.",
+  "learn": [
+    {
+      "t": "The five fields",
+      "d": "A crontab line has five time fields followed by the command: minute, hour, day of month, month, day of week. * means every value, */5 means every 5, 1-5 is a range, 1,15 is a list. So 30 2 * * * runs at 02:30 every day, and */10 * * * * runs every ten minutes.",
+      "b": {"cols": ["Field", "Range", "Example meaning"], "rows": [["Minute", "0-59", "30 = at minute 30"], ["Hour", "0-23", "2 = 02:00"], ["Day of month", "1-31", "* = every day"], ["Month", "1-12", "6 = June"], ["Day of week", "0-7 (0 and 7 = Sunday)", "1-5 = weekdays"]]},
+      "ex": "$ crontab -l",
+      "o": "30 2 * * * /usr/local/bin/backup.sh >> /var/log/backup.log 2>&1\n*/10 * * * * /usr/bin/curl -s http://localhost/health > /dev/null",
+      "h": "Panch field yaad rakho: minute, hour, din, mahina, hafta ka din. Iske baad command. 0 3 * * * matlab roz 3 baje subah."
+    },
+    {
+      "t": "crontab -e versus /etc/cron.d",
+      "d": "crontab -e edits your own crontab, stored under /var/spool/cron. /etc/crontab and files in /etc/cron.d are system crontabs and have an extra field for the user to run as. /etc/cron.daily and its siblings are run by anacron or run-parts, which also catch up jobs missed while the machine was off.",
+      "b": {"cols": ["Where", "User field?", "Runs as"], "rows": [["crontab -e", "No", "The user who owns the crontab"], ["/etc/crontab", "Yes", "The user named in the line"], ["/etc/cron.d/app", "Yes", "The user named in the line"], ["/etc/cron.daily", "No", "root via run-parts"]]},
+      "ex": "$ cat /etc/cron.d/app\n0 4 * * * root /opt/app/cleanup.sh",
+      "o": "",
+      "h": "crontab -e me user field nahi hota, /etc/crontab me hota hai. Isi galti se log root ke bajaye kisi aur user ke cron me daal dete hain."
+    },
+    {
+      "t": "Why cron jobs silently fail",
+      "d": "cron runs with a minimal environment: a short PATH, no shell profile, no terminal. A script that works by hand fails at 2 AM because a command is not in cron's PATH, a relative path is different, or the job needs a variable from .bashrc. Fix it by using absolute paths, setting PATH inside the script, and always redirecting output to a log.",
+      "b": {"cols": ["Symptom", "Cause"], "rows": [["command not found", "PATH is /usr/bin:/bin only"], ["File not found", "Relative path, cron starts in the home directory"], ["No output anywhere", "Output is mailed, mail is not set up"], ["Works by hand, not in cron", "Environment variables missing"]]},
+      "ex": "$ crontab -l | tail -2",
+      "o": "SHELL=/bin/bash\nPATH=/usr/local/bin:/usr/bin:/bin\n0 1 * * * /opt/app/report.sh >> /var/log/report.log 2>&1",
+      "h": "Cron ka environment tumhare shell jaisa nahi hota. Isliye script me full path likho aur output log me bhejo, warna failure ka pata hi nahi chalega."
+    },
+    {
+      "t": "systemd timers and at",
+      "d": "A systemd timer runs a service on a schedule and is the modern replacement for cron: it logs to the journal, can catch up missed runs with Persistent=true, and supports calendar syntax such as OnCalendar=*-*-* 03:00:00. For one-off jobs at a specific time, at is simpler than cron.",
+      "b": {"cols": ["Need", "Tool"], "rows": [["Every day at 03:00", "systemd timer with OnCalendar"], ["One time at 17:30", "echo cmd | at 17:30"], ["List timers", "systemctl list-timers"], ["List at jobs", "atq"]]},
+      "ex": "$ systemctl list-timers --all",
+      "o": "NEXT                        LEFT     UNIT             ACTIVATES\nTue 2026-12-29 00:00:00 IST 3h left  logrotate.timer  logrotate.service\nTue 2026-12-29 06:00:00 IST 9h left  apt-daily.timer  apt-daily.service",
+      "h": "Naye systems par cron ki jagah timer use hota hai kyunki uska log journal me milta hai aur missed run bhi catch ho jata hai."
+    }
+  ],
+  "commands": [
+    {"c": "crontab -e", "w": "Opens your crontab in an editor and installs it on save.", "e": "crontab -e", "y": "Apna scheduled job add ya edit karne ke liye."},
+    {"c": "crontab -l", "w": "Lists the current user's cron entries.", "e": "crontab -l", "y": "Kaunse job already chal rahe hain, ye dekhne ke liye."},
+    {"c": "crontab -r", "w": "Deletes the current user's entire crontab without asking.", "e": "crontab -r", "y": "Bahut careful rehne wala command; galti se poora schedule chala jata hai."},
+    {"c": "systemctl list-timers", "w": "Lists active systemd timers with next and last run time.", "e": "systemctl list-timers", "y": "Timer based jobs ka schedule dekhne ke liye."},
+    {"c": "echo '/opt/app/job.sh' | at 23:30", "w": "Schedules a command to run once at a specific time.", "e": "echo '/opt/app/job.sh' | at 23:30", "y": "Ek baar ka kaam, cron me entry banane ki zarurat nahi."},
+    {"c": "atq", "w": "Lists pending at jobs.", "e": "atq", "y": "Kaunse one-time job pending hain, ye dekhne ke liye."},
+    {"c": "systemctl status cron", "w": "Shows whether the cron daemon is running.", "e": "systemctl status cron", "y": "Job chal hi nahi raha to pehle daemon check karo."},
+    {"c": "journalctl -u cron --since today", "w": "Shows cron's log of what it launched today.", "e": "journalctl -u cron --since today", "y": "Cron ne job chalaya ya nahi, ye confirm karne ke liye."},
+    {"c": "run-parts --test /etc/cron.daily", "w": "Lists which scripts run-parts would execute in a directory.", "e": "run-parts --test /etc/cron.daily", "y": "Daily scripts me kya kya include hoga, ye dekhne ke liye."}
+  ],
+  "qa": [
+    {"q": "Explain the five cron fields.", "a": "Minute (0-59), hour (0-23), day of month (1-31), month (1-12) and day of week (0-7, where 0 and 7 are Sunday). Then the command. 0 3 * * 1-5 runs at 03:00 Monday to Friday.", "lv": "Basic"},
+    {"q": "How do you run a job every 15 minutes?", "a": "*/15 * * * * /path/to/script.sh. The */15 means every 15th value of the minute field, so 00, 15, 30 and 45.", "lv": "Basic"},
+    {"q": "What is the difference between crontab -e and /etc/crontab?", "a": "crontab -e is per user and has five time fields plus the command. /etc/crontab and files in /etc/cron.d are system-wide and have an extra field naming the user to run as.", "lv": "Intermediate"},
+    {"q": "A script works by hand but not from cron. Why?", "a": "cron runs with a minimal environment: a short PATH, no profile, and the home directory as working directory. Use absolute paths for commands and files, set PATH inside the script or crontab, and check the log you redirected output to.", "lv": "Intermediate"},
+    {"q": "Where does cron job output go?", "a": "By default it is mailed to the user who owns the crontab using the local mail system. If mail is not configured the output disappears, which is why jobs should redirect to a log: command >> /var/log/job.log 2>&1.", "lv": "Basic"},
+    {"q": "How do you schedule a one-off job at 11:30 PM tonight?", "a": "echo '/path/script.sh' | at 23:30, then confirm with atq. at is for one-time jobs; cron repeats. atd must be running for the job to fire.", "lv": "Basic"},
+    {"q": "What is a systemd timer and why use it over cron?", "a": "A timer is a unit that activates a service on a schedule. It logs to the journal, supports Persistent=true to catch up missed runs, can be monitored with systemctl list-timers, and does not depend on a mail setup for output.", "lv": "Intermediate"},
+    {"q": "How do you make a cron job run only on weekdays at 6 AM?", "a": "0 6 * * 1-5 /path/script.sh. Day of week 1-5 is Monday to Friday. Note that when both day-of-month and day-of-week are restricted, cron runs the job when either matches.", "lv": "Intermediate"},
+    {"q": "What is @reboot in cron?", "a": "A special string that runs the job once when cron starts, which is effectively at boot. It is handy for a quick task but not a substitute for a proper systemd service for anything long-running.", "lv": "Intermediate"},
+    {"q": "How do you find out whether a cron job actually ran?", "a": "Check the log file you redirected output to, look at journalctl -u cron for the launch, and add a timestamp line to the script itself. On systems with mail, check /var/mail/<user> for cron's output.", "lv": "Basic"}
+  ],
+  "mcq": [
+    {"q": "How many fields does a user crontab line have before the command?", "o": ["3", "4", "5", "6"], "a": 2, "e": "Minute, hour, day of month, month, day of week."},
+    {"q": "Which entry runs a job every 15 minutes?", "o": ["15 * * * *", "*/15 * * * *", "0 15 * * *", "15 15 * * *"], "a": 1, "e": "*/15 steps through the minute field every 15 values."},
+    {"q": "Which entry runs at 02:30 every day?", "o": ["30 2 * * *", "2 30 * * *", "0 2 30 * *", "30 2 1 * *"], "a": 0, "e": "Minute 30, hour 2, every day."},
+    {"q": "Which field does /etc/crontab have that a user crontab does not?", "o": ["Command", "User", "Timezone", "Priority"], "a": 1, "e": "System crontabs name the user to run the job as."},
+    {"q": "Where does cron job output go by default?", "o": ["/var/log/cron", "The user's mailbox", "/dev/null", "/tmp/cron.out"], "a": 1, "e": "cron mails output to the crontab owner unless redirected."},
+    {"q": "Why does a script fail under cron but work in the shell?", "o": ["cron runs as nobody", "cron has a minimal environment and PATH", "cron cannot run bash scripts", "cron blocks network access"], "a": 1, "e": "The short PATH and missing profile variables break most jobs."},
+    {"q": "Which command lists systemd timers?", "o": ["systemctl list-timers", "crontab -l", "systemctl timers", "timedatectl list"], "a": 0, "e": "systemctl list-timers shows next and last run times."},
+    {"q": "Which command schedules a one-time job at 23:30?", "o": ["crontab 23:30", "echo 'cmd' | at 23:30", "systemd-run 23:30", "batch 23:30"], "a": 1, "e": "at schedules a single run at a given time."},
+    {"q": "What does crontab -r do?", "o": ["Reloads the crontab", "Removes the entire crontab", "Runs the crontab now", "Renames the crontab"], "a": 1, "e": "-r deletes the whole crontab with no confirmation."},
+    {"q": "Which value in the day-of-week field means Sunday?", "o": ["0 or 7", "1", "6", "8"], "a": 0, "e": "Both 0 and 7 mean Sunday in cron."}
+  ]
+}
