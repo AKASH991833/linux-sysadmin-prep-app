@@ -1,0 +1,373 @@
+{
+  "id": "packages",
+  "title": "Package Management",
+  "icon": "box",
+  "level": "Intermediate",
+  "summary": "apt and dnf/yum, repositories, GPG keys and how to find which package owns a file.",
+  "learn": [
+    {
+      "t": "Two families, one idea",
+      "d": "Debian and Ubuntu use .deb packages with apt and dpkg. RHEL, CentOS, Rocky, Alma and Fedora use .rpm packages with dnf (yum on older systems) and rpm. apt and dnf resolve dependencies from repositories; dpkg and rpm work on a single file and leave dependencies to you. Never mix the two families on one system.",
+      "b": {
+        "cols": [
+          "Task",
+          "Debian family",
+          "RHEL family"
+        ],
+        "rows": [
+          [
+            "Update package list",
+            "apt update",
+            "dnf check-update"
+          ],
+          [
+            "Upgrade installed",
+            "apt upgrade",
+            "dnf upgrade"
+          ],
+          [
+            "Install",
+            "apt install nginx",
+            "dnf install nginx"
+          ],
+          [
+            "Remove",
+            "apt remove nginx",
+            "dnf remove nginx"
+          ],
+          [
+            "Search",
+            "apt search nginx",
+            "dnf search nginx"
+          ]
+        ]
+      },
+      "ex": "$ apt update && apt install -y nginx",
+      "o": "Reading package lists... Done\nBuilding dependency tree... Done\nSetting up nginx (1.18.0-6ubuntu14) ...",
+      "h": "apt update package list update karta hai, install nahi karta. Install se pehle update chalao, warna purani version ya 'package not found' aata hai."
+    },
+    {
+      "t": "Which package owns this file?",
+      "d": "A very common interview and real-life question. On the Debian family use dpkg -S /path, on the RHEL family rpm -qf /path. To go the other way and list the files a package installed, use dpkg -L or rpm -ql. To check whether a package is installed: dpkg -l | grep name or rpm -q name.",
+      "b": {
+        "cols": [
+          "Question",
+          "Debian",
+          "RHEL"
+        ],
+        "rows": [
+          [
+            "Which package owns this file?",
+            "dpkg -S /usr/bin/ls",
+            "rpm -qf /usr/bin/ls"
+          ],
+          [
+            "Which files does it install?",
+            "dpkg -L coreutils",
+            "rpm -ql coreutils"
+          ],
+          [
+            "Is it installed?",
+            "dpkg -l coreutils",
+            "rpm -q coreutils"
+          ],
+          [
+            "Package info",
+            "apt show nginx",
+            "dnf info nginx"
+          ]
+        ]
+      },
+      "ex": "$ rpm -qf /usr/sbin/sshd",
+      "o": "openssh-server-8.0p1-19.el9.x86_64",
+      "h": "Kisi file ka package pata karna ho to dpkg -S ya rpm -qf. Ye sawaal interview me bahut aata hai, aur real me bhi binary kis package se aayi, ye pata karna padta hai."
+    },
+    {
+      "t": "Repositories, GPG keys and locking versions",
+      "d": "Repositories are defined in /etc/apt/sources.list and /etc/apt/sources.list.d on Debian systems, and in /etc/yum.repos.d/*.repo on RHEL systems. Packages are signed and the key must be trusted, or the install fails with a signature error. To hold a package at its current version use apt-mark hold or dnf versionlock.",
+      "b": {
+        "cols": [
+          "Task",
+          "Debian",
+          "RHEL"
+        ],
+        "rows": [
+          [
+            "List repos",
+            "cat /etc/apt/sources.list",
+            "dnf repolist"
+          ],
+          [
+            "Add a repo",
+            "add-apt-repository",
+            "dnf config-manager --add-repo"
+          ],
+          [
+            "Hold version",
+            "apt-mark hold nginx",
+            "dnf versionlock add nginx"
+          ],
+          [
+            "Clean cache",
+            "apt clean",
+            "dnf clean all"
+          ]
+        ]
+      },
+      "ex": "$ apt-mark hold nginx",
+      "o": "nginx set on hold.",
+      "h": "Kisi package ka version fix rakhna ho to hold lagao, warna agle upgrade me badal jayega aur application toot sakti hai."
+    },
+    {
+      "t": "Local packages and offline installs",
+      "d": "A .rpm or .deb file downloaded by hand can be installed directly: rpm -ivh file.rpm or dpkg -i file.deb. Both skip dependency resolution, so a missing dependency leaves the package half configured. dnf install ./file.rpm and apt install ./file.deb do resolve dependencies from the repositories, which is why they are preferred.",
+      "b": {
+        "cols": [
+          "Task",
+          "Command"
+        ],
+        "rows": [
+          [
+            "Install local rpm",
+            "dnf install ./pkg.rpm"
+          ],
+          [
+            "Install local deb",
+            "apt install ./pkg.deb"
+          ],
+          [
+            "Check rpm signature",
+            "rpm --checksig pkg.rpm"
+          ],
+          [
+            "Verify installed files",
+            "rpm -V nginx, debsums"
+          ]
+        ]
+      },
+      "ex": "$ dnf install ./custom-tool-1.2.rpm",
+      "o": "Dependencies resolved.\nInstalling : custom-tool-1.2-1.x86_64\nComplete!",
+      "h": "Bahar se aayi hui rpm/deb ko dnf install ./file ya apt install ./file se lagao, kyunki ye dependencies khud resolve karte hain. Seedha rpm -ivh me dependency error aata hai."
+    }
+  ],
+  "commands": [
+    {
+      "c": "apt update",
+      "w": "Refreshes the list of available packages from the repositories.",
+      "e": "apt update",
+      "y": "Install se pehle hamesha, warna purani list se kaam hota hai."
+    },
+    {
+      "c": "apt upgrade",
+      "w": "Upgrades all installed packages to the newest available versions.",
+      "e": "apt upgrade -y",
+      "y": "Security patches lagane ke liye; production me pehle test karo."
+    },
+    {
+      "c": "dnf install nginx",
+      "w": "Installs a package with its dependencies on RHEL family systems.",
+      "e": "dnf install -y nginx",
+      "y": "RHEL, Rocky, Alma, Fedora par install ka standard command."
+    },
+    {
+      "c": "dnf history",
+      "w": "Shows past transactions with IDs so you can undo one.",
+      "e": "dnf history",
+      "y": "Kisi install ke baad problem aayi to undo karne ke liye."
+    },
+    {
+      "c": "rpm -qf /usr/sbin/sshd",
+      "w": "Tells you which package installed a given file.",
+      "e": "rpm -qf /usr/bin/top",
+      "y": "Unknown binary mila to pata karo kis package ka hai."
+    },
+    {
+      "c": "dpkg -S /usr/bin/ls",
+      "w": "Finds the package that owns a file on Debian family systems.",
+      "e": "dpkg -S /usr/sbin/nginx",
+      "y": "Debian/Ubuntu par same kaam ke liye."
+    },
+    {
+      "c": "dnf provides */dig",
+      "w": "Finds which package supplies a command or file name.",
+      "e": "dnf provides */dig",
+      "y": "Command missing hai par package ka naam pata nahi, tab ye chalao."
+    },
+    {
+      "c": "apt-mark hold nginx",
+      "w": "Stops a package from being upgraded.",
+      "e": "apt-mark hold nginx",
+      "y": "Version pin karna ho to, jaise compatibility ke liye."
+    },
+    {
+      "c": "dnf remove nginx",
+      "w": "Removes a package and its unused dependencies.",
+      "e": "dnf remove nginx",
+      "y": "Service hatane ke liye; config files pehle backup karo."
+    }
+  ],
+  "qa": [
+    {
+      "q": "What is the difference between apt and dpkg?",
+      "a": "dpkg installs, removes and queries individual .deb files but does not resolve dependencies. apt works with repositories, resolves dependencies, and calls dpkg underneath. On the RHEL side the same split exists between rpm and dnf.",
+      "lv": "Basic"
+    },
+    {
+      "q": "How do you find which package installed /usr/bin/dig?",
+      "a": "On RHEL family: rpm -qf /usr/bin/dig, which answers bind-utils. On Debian family: dpkg -S /usr/bin/dig, which answers dnsutils. If the command does not exist at all, dnf provides */dig or apt-file search bin/dig finds the package to install.",
+      "lv": "Intermediate"
+    },
+    {
+      "q": "What does apt update do that apt upgrade does not?",
+      "a": "apt update downloads the current package index from the repositories so apt knows what versions exist. apt upgrade actually installs newer versions of what is already on the system. Running upgrade without update uses stale information.",
+      "lv": "Basic"
+    },
+    {
+      "q": "How do you list enabled repositories on RHEL?",
+      "a": "dnf repolist shows enabled repositories with their IDs and package counts. The definitions are in /etc/yum.repos.d/*.repo, and dnf repolist --all shows disabled ones too.",
+      "lv": "Basic"
+    },
+    {
+      "q": "A package install fails with a GPG signature error. What do you do?",
+      "a": "The repository's signing key is missing or not trusted. Import the correct key with rpm --import <key-url> on RHEL, or apt-key/ the signed-by keyring on Debian. Do not use --nogpgcheck on a production server: an unsigned package is a real risk.",
+      "lv": "Advanced"
+    },
+    {
+      "q": "How do you roll back a dnf transaction?",
+      "a": "Find the transaction ID with dnf history, then run dnf history undo <id>. It reverses that transaction. apt has no built-in equivalent, so you reinstall specific versions with apt install package=version.",
+      "lv": "Advanced"
+    },
+    {
+      "q": "What is a repository and why does a server need one?",
+      "a": "A repository is a server that hosts signed packages and metadata. The package manager reads the metadata to resolve dependencies and download packages. A server with no reachable repository cannot install or patch anything, which is why offline and air-gapped systems need a local mirror.",
+      "lv": "Basic"
+    },
+    {
+      "q": "How do you install a package without a repository, offline?",
+      "a": "Copy the .rpm or .deb files and their dependencies to the machine and install with dnf install ./*.rpm or dpkg -i ./*.deb. For a proper offline environment, create a local repository with createrepo_c and point the client at it.",
+      "lv": "Intermediate"
+    },
+    {
+      "q": "How do you see the changelog of an installed package?",
+      "a": "rpm -q --changelog nginx on RHEL family, apt changelog nginx on Debian family, or zcat /usr/share/doc/<package>/changelog.Debian.gz. Useful before upgrading something critical.",
+      "lv": "Intermediate"
+    },
+    {
+      "q": "What is the difference between remove and purge on Debian?",
+      "a": "apt remove deletes the package but keeps its configuration files in /etc. apt purge deletes the package and its configuration too. On RHEL family, dnf remove leaves modified config files renamed with .rpmsave.",
+      "lv": "Intermediate"
+    }
+  ],
+  "mcq": [
+    {
+      "q": "Which command refreshes the package index on Ubuntu?",
+      "o": [
+        "apt upgrade",
+        "apt update",
+        "apt install",
+        "apt clean"
+      ],
+      "a": 1,
+      "e": "apt update refreshes metadata; apt upgrade installs newer versions."
+    },
+    {
+      "q": "Which command tells you which RPM package owns /usr/bin/top?",
+      "o": [
+        "rpm -ql /usr/bin/top",
+        "rpm -qf /usr/bin/top",
+        "rpm -qi /usr/bin/top",
+        "rpm -V /usr/bin/top"
+      ],
+      "a": 1,
+      "e": "-qf queries the owning package; -ql lists files of a package."
+    },
+    {
+      "q": "On Debian, which command finds the package that owns a file?",
+      "o": [
+        "dpkg -L /usr/bin/ls",
+        "dpkg -S /usr/bin/ls",
+        "apt list --installed",
+        "rpm -qf /usr/bin/ls"
+      ],
+      "a": 1,
+      "e": "dpkg -S searches installed packages for the file; -L lists files of a package."
+    },
+    {
+      "q": "Which command finds which package provides the dig command on RHEL?",
+      "o": [
+        "dnf provides */dig",
+        "dnf search dig",
+        "rpm -q dig",
+        "which dig"
+      ],
+      "a": 0,
+      "e": "dnf provides searches package contents for a matching file path."
+    },
+    {
+      "q": "Which command prevents a package from being upgraded on Debian?",
+      "o": [
+        "apt hold nginx",
+        "apt-mark hold nginx",
+        "dpkg --hold nginx",
+        "apt lock nginx"
+      ],
+      "a": 1,
+      "e": "apt-mark hold pins the installed version."
+    },
+    {
+      "q": "Where are repository definitions stored on RHEL family systems?",
+      "o": [
+        "/etc/apt/sources.list",
+        "/etc/yum.repos.d/",
+        "/etc/dnf.conf.d/",
+        "/var/lib/rpm/"
+      ],
+      "a": 1,
+      "e": "Each repo is a .repo file in /etc/yum.repos.d/."
+    },
+    {
+      "q": "What does dnf history undo <id> do?",
+      "o": [
+        "Deletes the log",
+        "Reverses that transaction",
+        "Reinstalls all packages",
+        "Clears the cache"
+      ],
+      "a": 1,
+      "e": "It reverses the packages installed or removed in that transaction."
+    },
+    {
+      "q": "What is the difference between apt remove and apt purge?",
+      "o": [
+        "No difference",
+        "purge also removes configuration files",
+        "remove also removes dependencies",
+        "purge only removes dependencies"
+      ],
+      "a": 1,
+      "e": "purge deletes config files too; remove leaves them."
+    },
+    {
+      "q": "Which command lists the files installed by the nginx RPM?",
+      "o": [
+        "rpm -ql nginx",
+        "rpm -qf nginx",
+        "rpm -qi nginx",
+        "dnf list nginx"
+      ],
+      "a": 0,
+      "e": "-ql lists the file list of an installed package."
+    },
+    {
+      "q": "Which pair belongs to the same package family?",
+      "o": [
+        "apt and rpm",
+        "dnf and dpkg",
+        "dpkg and apt",
+        "yum and dpkg"
+      ],
+      "a": 2,
+      "e": "dpkg and apt are the Debian tools; rpm and dnf/yum are the RHEL tools."
+    }
+  ]
+}
