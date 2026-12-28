@@ -1,0 +1,75 @@
+{
+  "id": "filesystem",
+  "title": "Filesystem Hierarchy",
+  "icon": "folder",
+  "level": "Basic",
+  "summary": "Why every file lives where it does, and the directories an interviewer will point at.",
+  "learn": [
+    {
+      "t": "One tree, starting at /",
+      "d": "Linux has a single directory tree. Every disk, partition and network share is attached (mounted) somewhere inside that tree. The standard that decides what goes where is the Filesystem Hierarchy Standard (FHS), so /etc holds configuration on every distribution, not just yours.",
+      "b": {"cols": ["Directory", "What lives there"], "rows": [["/etc", "Configuration files"], ["/var", "Changing data: logs, spools, databases"], ["/usr", "Installed programs and libraries"], ["/home", "Users' personal files"], ["/tmp", "Temporary files, cleared on reboot"]]},
+      "ex": "$ ls /",
+      "o": "bin  boot  dev  etc  home  lib  media  mnt  opt  proc  root  run  sbin  srv  sys  tmp  usr  var",
+      "h": "Yaad rakhne ka simple tarika: /etc = settings, /var = badalta data, /usr = programs, /home = logon ka data, /tmp = kachra jo reboot par saaf ho jata hai."
+    },
+    {
+      "t": "The directories that matter in real work",
+      "d": "When something breaks you go to a few predictable places: /etc for configuration, /var/log for logs, /var/lib for application state, /usr/lib/systemd/system for unit files from packages, /etc/systemd/system for your own units. /opt is for third-party software installed as a whole directory, /srv for data served by a service.",
+      "b": {"cols": ["Path", "Typical file"], "rows": [["/etc/ssh/sshd_config", "SSH server settings"], ["/var/log/syslog", "System log (Debian family)"], ["/var/log/messages", "System log (RHEL family)"], ["/etc/systemd/system/", "Your custom unit files"], ["/etc/fstab", "Filesystems mounted at boot"]]},
+      "ex": "$ ls /etc/systemd/system",
+      "o": "multi-user.target.wants  sshd.service  myapp.service",
+      "h": "Troubleshoot karte waqt pehla sawaal: config kahan hai (/etc), log kahan hai (/var/log). Ye do jagah jaan lo to aadhi problem wahin solve ho jati hai."
+    },
+    {
+      "t": "Virtual filesystems: /proc, /sys and /dev",
+      "d": "/proc and /sys are not on disk at all. The kernel builds them in memory so you can read and sometimes write live system state. /proc/cpuinfo, /proc/meminfo and /proc/<pid>/ hold process details, /sys/class/net holds network interfaces, and /dev holds device nodes such as /dev/sda and /dev/null.",
+      "b": {"cols": ["Path", "You can read"], "rows": [["/proc/cpuinfo", "CPU model and core count"], ["/proc/meminfo", "Memory totals and free memory"], ["/proc/1234/cmdline", "Command line of PID 1234"], ["/sys/class/net/eth0/", "Interface settings and statistics"]]},
+      "ex": "$ cat /proc/loadavg",
+      "o": "0.08 0.03 0.01 1/312 4521",
+      "h": "Ye files disk par nahi hoti, kernel live banata hai. Isi liye inka size 0 dikhta hai par andar se pura system dikh jata hai."
+    },
+    {
+      "t": "Mounts: how a disk becomes a directory",
+      "d": "A filesystem is attached to the tree with mount, and /etc/fstab makes that attachment permanent across reboots. If a mount in fstab is wrong the system can drop into emergency mode, so after editing fstab you test with mount -a before rebooting.",
+      "b": {"cols": ["fstab field", "Example", "Meaning"], "rows": [["Device", "/dev/vg0/lv_root", "What to mount"], ["Mount point", "/", "Where it appears"], ["Type", "xfs", "Filesystem type"], ["Options", "defaults", "How it mounts"], ["Dump/Pass", "0 0", "Backup flag and fsck order"]]},
+      "ex": "$ findmnt -t xfs",
+      "o": "TARGET SOURCE         FSTYPE OPTIONS\n/      /dev/vg0/lv_root xfs    rw,relatime",
+      "h": "Disk ko tree me jodna = mount. fstab me entry dalne ke baad mount -a chalao, warna reboot par system emergency mode me ja sakta hai."
+    }
+  ],
+  "commands": [
+    {"c": "df -h", "w": "Shows each mounted filesystem with size, used, available and mount point in human units.", "e": "df -h", "y": "Disk full ka alert aaye to sabse pehla command. -i dikhata hai inode use, jo bhi full ho sakta hai."},
+    {"c": "du -sh /var/log", "w": "Adds up the space used by a directory and prints one total line.", "e": "du -sh /var/log", "y": "Kaunsa folder jagah kha raha hai, ye pata karne ke liye."},
+    {"c": "lsblk -f", "w": "Lists block devices as a tree with filesystem type, label and UUID.", "e": "lsblk -f", "y": "Naya disk attach hua ho to pehle lsblk se naam confirm karo, phir format/mount karo."},
+    {"c": "findmnt", "w": "Lists current mounts in a readable tree, with source and options.", "e": "findmnt /var", "y": "Kisi path par kaunsi disk mounted hai, ye check karne ke liye."},
+    {"c": "stat /etc/passwd", "w": "Shows size, permissions, owner, inode and access/modify/change times of a file.", "e": "stat /etc/passwd", "y": "File kab badli, kisne badli, inode kya hai, ye sab ek command me."},
+    {"c": "mount -a", "w": "Mounts everything listed in /etc/fstab that is not mounted yet.", "e": "mount -a", "y": "fstab edit karne ke baad reboot se pehle test karne ke liye, taaki galti pakdi ja sake."},
+    {"c": "cat /proc/meminfo", "w": "Shows memory totals, free, buffers and cache straight from the kernel.", "e": "cat /proc/meminfo | head -5", "y": "free command ke peeche ka raw data, jab exact numbers chahiye."},
+    {"c": "tree -L 1 /etc", "w": "Draws a directory tree, one level deep here.", "e": "tree -L 1 /etc", "y": "Kisi folder ka structure jaldi samajhne ke liye; tree install na ho to ls -R ya find use karo."}
+  ],
+  "qa": [
+    {"q": "What is the Filesystem Hierarchy Standard?", "a": "It is the standard that defines which directory holds what on a Linux system, so /etc is configuration, /var is variable data, /usr is installed software and so on. Because distributions follow it, a script or admin habit that works on Ubuntu mostly works on RHEL too.", "lv": "Basic"},
+    {"q": "Where would you look first for a service's configuration and its logs?", "a": "Configuration in /etc, usually /etc/<service>/ or /etc/<service>.conf. Logs in /var/log, either /var/log/<service>/ or the journal read with journalctl -u <service>.", "lv": "Basic"},
+    {"q": "What is the difference between /proc and /sys?", "a": "Both are virtual filesystems created by the kernel in memory. /proc exposes process and kernel information such as /proc/cpuinfo and /proc/<pid>/; /sys exposes the device and driver model such as /sys/class/net. Neither exists on disk.", "lv": "Intermediate"},
+    {"q": "Why does /proc/meminfo show a size of 0?", "a": "Because it is not a real file with stored content. Reading it makes the kernel generate the current values, so there is no size to report. The same is true for files under /sys.", "lv": "Intermediate"},
+    {"q": "What happens if /etc/fstab has a wrong entry?", "a": "Boot can stop in emergency mode because the system cannot mount what fstab promises. Always run mount -a after editing it, and keep a root shell open while testing. Adding nofail to an entry lets boot continue if that mount fails.", "lv": "Intermediate"},
+    {"q": "What is the difference between /bin and /usr/bin on modern systems?", "a": "Historically /bin held the binaries needed to boot and repair. On current distributions /bin is a symlink to /usr/bin (usrmerge), so both show the same files.", "lv": "Intermediate"},
+    {"q": "What is the difference between /opt and /usr/local?", "a": "/opt is for third-party software that installs into its own directory tree, like /opt/google/chrome. /usr/local is for software you build or install yourself outside the package manager, with bin, lib and share below it.", "lv": "Intermediate"},
+    {"q": "How do you find which filesystem a path belongs to?", "a": "findmnt /path prints the source device, filesystem type and mount options for that path. df -h /path gives the same mount point with space usage.", "lv": "Basic"},
+    {"q": "What is /tmp and how is it different from /var/tmp?", "a": "/tmp is cleared on reboot and is often mounted as tmpfs (in RAM). /var/tmp survives reboots and is meant for temporary files that must live longer. Both can be cleaned by systemd-tmpfiles on a timer.", "lv": "Intermediate"},
+    {"q": "What does the sticky bit on /tmp protect?", "a": "It stops users deleting or renaming files they do not own inside that directory. Without it, any user with write access could remove another user's file. You see it as t in the last position of ls -ld /tmp.", "lv": "Advanced"}
+  ],
+  "mcq": [
+    {"q": "Where are system-wide configuration files kept?", "o": ["/var", "/etc", "/usr", "/opt"], "a": 1, "e": "/etc holds configuration; /var holds changing data such as logs."},
+    {"q": "Which directory holds log files on most distributions?", "o": ["/var/log", "/etc/log", "/usr/log", "/tmp/log"], "a": 0, "e": "Variable data lives under /var, so logs are in /var/log."},
+    {"q": "What kind of filesystem are /proc and /sys?", "o": ["ext4 filesystems on disk", "Virtual filesystems created by the kernel in memory", "Network shares", "Swap partitions"], "a": 1, "e": "The kernel generates them at read time; they take no disk space."},
+    {"q": "Which file decides what is mounted at boot?", "o": ["/etc/mtab", "/etc/fstab", "/etc/mount.conf", "/proc/mounts"], "a": 1, "e": "/etc/fstab is read at boot; /proc/mounts shows the current live state."},
+    {"q": "Which command shows disk space per mounted filesystem?", "o": ["du -sh", "df -h", "lsblk -f", "free -h"], "a": 1, "e": "df reports filesystem usage; du sums directory sizes."},
+    {"q": "Where would a package install a custom systemd unit that the admin should not edit?", "o": ["/etc/systemd/system", "/usr/lib/systemd/system", "/var/lib/systemd", "/run/systemd"], "a": 1, "e": "Package units go to /usr/lib/systemd/system; admin overrides go to /etc/systemd/system."},
+    {"q": "What is /opt normally used for?", "o": ["Optional third-party software in its own directory", "Optional kernel modules", "Optical drive media", "User home directories"], "a": 0, "e": "/opt holds add-on software such as /opt/google/chrome."},
+    {"q": "Which command prints the source device and options for a given mount point?", "o": ["stat", "findmnt", "mount -l", "blkid"], "a": 1, "e": "findmnt shows target, source, fstype and options for a path."},
+    {"q": "After editing /etc/fstab, what should you run before rebooting?", "o": ["mount -a", "fsck -A", "systemctl daemon-reload", "blkid -a"], "a": 0, "e": "mount -a tries every fstab entry now, so a mistake is caught while the system is still up."},
+    {"q": "On a modern distribution, what is /bin?", "o": ["A separate partition", "A symlink to /usr/bin", "A directory of bootloaders", "A temporary directory"], "a": 1, "e": "Usrmerge makes /bin a symlink to /usr/bin."}
+  ]
+}
