@@ -1,0 +1,14 @@
+{
+  "name": "Linux Prep - SysAdmin Learning",
+  "short_name": "Linux Prep",
+  "description": "Linux system administration lessons, commands, interview questions and MCQs. Works offline.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F3F8",
+  "theme_color": "#4B24E0",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
