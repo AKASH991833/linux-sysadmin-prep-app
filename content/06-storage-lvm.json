@@ -1,0 +1,76 @@
+{
+  "id": "storage",
+  "title": "Storage & LVM",
+  "icon": "disk",
+  "level": "Intermediate",
+  "summary": "Partitions, filesystems and LVM: the part of the interview where they ask you to extend a full volume live.",
+  "learn": [
+    {
+      "t": "Disk, partition, filesystem: the three layers",
+      "d": "A disk such as /dev/sdb is a raw block device. It is divided into partitions such as /dev/sdb1. Each partition, or an LVM logical volume, is formatted with a filesystem such as xfs or ext4, and then mounted into the directory tree. mkfs destroys existing data, so the order is always: identify, partition, format, mount, add to fstab.",
+      "b": {"cols": ["Layer", "Example", "Tool"], "rows": [["Disk", "/dev/sdb", "lsblk, fdisk -l"], ["Partition", "/dev/sdb1", "fdisk, parted, gdisk"], ["Filesystem", "xfs on /dev/sdb1", "mkfs.xfs"], ["Mount", "/data", "mount, /etc/fstab"]]},
+      "ex": "$ lsblk",
+      "o": "NAME   MAJ:MIN RM SIZE RO TYPE MOUNTPOINT\nsda      8:0    0  40G  0 disk\n└─sda1   8:1    0  40G  0 part /\nsdb      8:16   0 100G  0 disk",
+      "h": "Teen layer yaad rakho: disk, partition, filesystem. Interview me koi bole 'disk add hui hai' to tumhe ye teen step batane hain, seedha mkfs nahi."
+    },
+    {
+      "t": "LVM in three words: PV, VG, LV",
+      "d": "LVM puts a flexible layer between disks and filesystems. A physical volume (PV) is a disk or partition prepared for LVM. A volume group (VG) is a pool made from one or more PVs. A logical volume (LV) is a slice of that pool, and it is what you format and mount. Because the LV is not tied to one disk, you can grow it later, even across new disks.",
+      "b": {"cols": ["Layer", "Create with", "Example name"], "rows": [["PV", "pvcreate /dev/sdb", "/dev/sdb"], ["VG", "vgcreate vg_data /dev/sdb", "vg_data"], ["LV", "lvcreate -L 20G -n lv_app vg_data", "/dev/vg_data/lv_app"], ["Filesystem", "mkfs.xfs /dev/vg_data/lv_app", "mounted at /app"]]},
+      "ex": "$ pvs\n$ vgs\n$ lvs",
+      "o": "PV         VG      Fmt  Attr PSize  PFree\n/dev/sdb   vg_data lvm2 a--  100.00g 80.00g\n\nVG      #PV #LV #SN Attr   VSize  VFree\nvg_data   1   1   0 wz--n- 100.00g 80.00g\n\nLV     VG      Attr       LSize\nlv_app vg_data -wi-ao---- 20.00g",
+      "h": "PV = kachcha disk, VG = pool, LV = us pool se kata hua hissa jise format karke mount karte hain. Yahi flexibility hai: baad me pool bada karo aur LV live badha do."
+    },
+    {
+      "t": "Extending a full volume without downtime",
+      "d": "The classic task: /app is full. Add a disk, pvcreate it, vgextend the group, lvextend the logical volume, then grow the filesystem. ext4 needs resize2fs and can also shrink. xfs needs xfs_growfs and can only grow. Both can be done while mounted, which is why LVM is used on servers.",
+      "b": {"cols": ["Step", "Command"], "rows": [["Prepare new disk", "pvcreate /dev/sdc"], ["Add to group", "vgextend vg_data /dev/sdc"], ["Grow the volume", "lvextend -L +10G /dev/vg_data/lv_app"], ["Grow ext4", "resize2fs /dev/vg_data/lv_app"], ["Grow xfs", "xfs_growfs /app"]]},
+      "ex": "$ lvextend -L +10G /dev/vg_data/lv_app\n$ xfs_growfs /app",
+      "o": "meta-data=/dev/mapper/vg_data-lv_app isize=512 agcount=4\ndata blocks changed from 5242880 to 7864320",
+      "h": "Order yaad rakho: pehle volume bada karo, phir filesystem. xfs ko chhota nahi kar sakte, ext4 ko kar sakte hain. Dono live chalte hain, unmount ki zarurat nahi."
+    },
+    {
+      "t": "Swap and why it matters",
+      "d": "Swap is disk space used as overflow memory and for hibernation. It is created with mkswap and enabled with swapon, and /etc/fstab keeps it after reboot. On a server, a small swap file of 2 to 4 GB is common; heavy swapping means the machine needs more RAM, and you can see it with free -h and vmstat si/so columns.",
+      "b": {"cols": ["Task", "Command"], "rows": [["Create swap file", "dd if=/dev/zero of=/swapfile bs=1M count=2048"], ["Format", "mkswap /swapfile"], ["Enable", "swapon /swapfile"], ["Check", "swapon --show, free -h"]]},
+      "ex": "$ free -h",
+      "o": "               total        used        free      shared  buff/cache   available\nMem:           3.8Gi       1.2Gi       1.1Gi        12Mi       1.5Gi       2.3Gi\nSwap:          2.0Gi          0B       2.0Gi",
+      "h": "Swap RAM ka backup hai, RAM nahi. Agar swap bharpur use ho raha hai to machine slow hogi, usko RAM badhani chahiye."
+    }
+  ],
+  "commands": [
+    {"c": "lsblk", "w": "Shows block devices as a tree with size, type and mount point.", "e": "lsblk -f", "y": "Naya disk aaya to sabse pehle ye, taaki device ka naam confirm ho."},
+    {"c": "pvs", "w": "Lists physical volumes with their volume group, size and free space.", "e": "pvs", "y": "LVM me kitni jagah free hai, ye dekhne ke liye."},
+    {"c": "vgs", "w": "Lists volume groups with total and free space.", "e": "vgs", "y": "Volume extend karne se pehle check karo ki VG me free space hai ya nahi."},
+    {"c": "lvs", "w": "Lists logical volumes with size and attributes.", "e": "lvs -a -o +devices", "y": "Kaunsa LV kis disk par hai, ye dekhne ke liye."},
+    {"c": "lvextend -L +10G /dev/vg_data/lv_app", "w": "Adds 10 GB to a logical volume from the free space in its volume group.", "e": "lvextend -L +10G /dev/vg_data/lv_app", "y": "Filesystem full ho jaye to live volume badhane ke liye."},
+    {"c": "resize2fs /dev/vg_data/lv_app", "w": "Grows or shrinks an ext2/3/4 filesystem to fill its volume.", "e": "resize2fs /dev/vg_data/lv_app", "y": "ext4 par lvextend ke baad ye chalana zaruri hai."},
+    {"c": "xfs_growfs /app", "w": "Grows an XFS filesystem to fill its volume; it must be mounted.", "e": "xfs_growfs /app", "y": "RHEL ka default xfs hota hai, wahan resize2fs nahi chalega."},
+    {"c": "df -hT", "w": "Shows each filesystem with its type, size and usage.", "e": "df -hT", "y": "Filesystem type pata karne ke liye, taaki sahi grow command chuno."},
+    {"c": "swapon --show", "w": "Lists active swap devices with size and priority.", "e": "swapon --show", "y": "Swap enabled hai ya nahi, ye confirm karne ke liye."}
+  ],
+  "qa": [
+    {"q": "Explain PV, VG and LV in one answer.", "a": "A physical volume is a disk or partition initialized for LVM with pvcreate. A volume group is a storage pool built from one or more PVs. A logical volume is a slice of that pool that you format and mount. This layering lets you resize and move storage without repartitioning disks.", "lv": "Intermediate"},
+    {"q": "A filesystem is 95% full. Walk me through extending it with LVM.", "a": "Check free space in the VG with vgs. If there is room, lvextend -L +10G /dev/vg/lv, then resize2fs for ext4 or xfs_growfs for xfs on the mount point. If the VG is full, add a disk: pvcreate it, vgextend the VG, then extend. All of this can be done online while the filesystem is mounted.", "lv": "Intermediate"},
+    {"q": "What is the difference between ext4 and xfs?", "a": "Both are journaling filesystems used on servers. ext4 can be grown and shrunk and uses resize2fs; xfs can only be grown, with xfs_growfs, and is the RHEL default. xfs handles very large files and parallel IO well, ext4 is simpler and more forgiving to shrink.", "lv": "Intermediate"},
+    {"q": "How do you find what is consuming space in a full filesystem?", "a": "Start with df -h to confirm which filesystem, then du -xh --max-depth=1 / | sort -h from the top, going deeper into the biggest directory. Check deleted-but-open files with lsof +L1, which keep space used until the process restarts, and check inodes with df -i.", "lv": "Intermediate"},
+    {"q": "What is the difference between a partition and a filesystem?", "a": "A partition is a slice of a disk defined in the partition table. A filesystem is the structure written inside that slice by mkfs so the kernel can store files. You can have a partition with no filesystem, and with LVM a filesystem can sit on a logical volume instead of a partition.", "lv": "Basic"},
+    {"q": "Why does df show the filesystem as full even after deleting files?", "a": "A process still has the deleted file open, so the space is not released until that process closes it or restarts. Find it with lsof +L1 and restart the service, or truncate the file with : > /path/file.log.", "lv": "Advanced"},
+    {"q": "What is swap and when should you add it?", "a": "Swap is disk used as overflow memory and for hibernation. Add it when memory pressure is real and a small overflow prevents the OOM killer from killing services, typically 2 to 4 GB on a server. Constant swapping is a signal to add RAM, not more swap.", "lv": "Intermediate"},
+    {"q": "What does /etc/fstab do and what happens if it is wrong?", "a": "It lists the filesystems to mount at boot with their mount points and options. A wrong entry can drop the system into emergency mode, so after editing run mount -a. Use UUIDs instead of device names, since /dev/sdb can change order after a reboot.", "lv": "Intermediate"},
+    {"q": "How do you mount a new disk temporarily and permanently?", "a": "Temporarily: mount /dev/sdb1 /data. Permanently: add a line to /etc/fstab using the UUID from blkid, then run mount -a to test. UUIDs survive device reordering, which device names do not.", "lv": "Basic"},
+    {"q": "What is an inode and can you run out of them?", "a": "An inode stores a file's metadata and block pointers; each file uses one. A filesystem is created with a fixed number of inodes, so many tiny files can exhaust them while df -h still shows free space. df -i shows inode usage.", "lv": "Advanced"}
+  ],
+  "mcq": [
+    {"q": "Which command initializes a disk for use by LVM?", "o": ["pvcreate /dev/sdb", "vgcreate /dev/sdb", "mkfs.lvm /dev/sdb", "lvcreate /dev/sdb"], "a": 0, "e": "pvcreate writes the LVM physical volume label; the VG is built from PVs."},
+    {"q": "After lvextend on an XFS filesystem, which command grows the filesystem?", "o": ["resize2fs", "xfs_growfs", "e2fsck -f", "mkfs.xfs -grow"], "a": 1, "e": "XFS grows only with xfs_growfs and cannot shrink."},
+    {"q": "Which command adds a new disk to an existing volume group?", "o": ["vgextend vg_data /dev/sdc", "lvextend vg_data /dev/sdc", "pvadd vg_data /dev/sdc", "vgcreate vg_data /dev/sdc"], "a": 0, "e": "vgextend adds an initialized PV to the volume group."},
+    {"q": "Which filesystem can be shrunk?", "o": ["xfs", "ext4", "both", "neither"], "a": 1, "e": "ext4 supports shrinking with resize2fs; XFS cannot be shrunk."},
+    {"q": "Which command shows free space inside volume groups?", "o": ["vgs", "pvs", "lvs", "df -h"], "a": 0, "e": "vgs shows VSize and VFree for each volume group."},
+    {"q": "Which command shows inode usage?", "o": ["df -i", "df -h", "du -i", "ls -i"], "a": 0, "e": "df -i reports inode totals and usage per filesystem."},
+    {"q": "A deleted log file still occupies space. What is the likely cause?", "o": ["The filesystem is corrupted", "A process still holds the file open", "The inode is locked", "The file is in /tmp"], "a": 1, "e": "Space is released only when the last open handle closes; lsof +L1 finds it."},
+    {"q": "Which file makes a mount permanent across reboots?", "o": ["/etc/mtab", "/etc/fstab", "/proc/mounts", "/etc/mounts.conf"], "a": 1, "e": "/etc/fstab is read at boot; the others show live state."},
+    {"q": "What does swapon --show display?", "o": ["Configured swap in fstab", "Active swap devices and their sizes", "Swap usage history", "Swap partition labels"], "a": 1, "e": "It lists the swap areas currently in use."},
+    {"q": "Which command creates an XFS filesystem on a logical volume?", "o": ["mkfs.xfs /dev/vg_data/lv_app", "mkxfs /dev/vg_data/lv_app", "xfs_growfs /dev/vg_data/lv_app", "fdisk -t xfs /dev/vg_data/lv_app"], "a": 0, "e": "mkfs.xfs formats the volume; xfs_growfs only grows an existing one."}
+  ]
+}
