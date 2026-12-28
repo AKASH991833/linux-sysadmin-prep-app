@@ -1,0 +1,77 @@
+{
+  "id": "monitoring",
+  "title": "Monitoring & Performance",
+  "icon": "activity",
+  "level": "Advanced",
+  "summary": "Read load average, memory and disk IO correctly, and know which tool answers which question.",
+  "learn": [
+    {
+      "t": "Load average, and what a high number means",
+      "d": "uptime shows three load averages: 1, 5 and 15 minutes. Load counts processes that are running or waiting for CPU or IO, so it is not a CPU percentage. Compare it to the number of CPU cores: on a 4-core machine a load of 4 means fully busy, and 8 means real queuing. High load with low CPU use usually means IO wait.",
+      "b": {"cols": ["Load", "4-core machine"], "rows": [["1.0", "25% busy, comfortable"], ["4.0", "Fully used, at capacity"], ["8.0", "Twice the capacity, requests waiting"], ["Rising 15-min average", "Sustained problem, not a spike"]]},
+      "ex": "$ uptime",
+      "o": " 10:22:31 up 3 days,  2 users,  load average: 0.08, 0.03, 0.01",
+      "h": "Load average CPU ka percentage nahi hai. Cores se compare karo: 4 core par load 4 matlab pura busy, load 12 matlab teen guna kaam line me hai."
+    },
+    {
+      "t": "Memory: free, available and the OOM killer",
+      "d": "Linux uses spare RAM as cache, so a low free number is normal. Look at available: that is what a new process can actually get. Buffers and cache are reclaimable. If available stays near zero and swap is being used heavily, the machine is short of memory and the kernel may kill a process with the OOM killer.",
+      "b": {"cols": ["Column", "Meaning"], "rows": [["total", "Installed RAM"], ["used", "In use by processes"], ["buff/cache", "Reclaimable disk cache"], ["available", "What new work can use"], ["Swap used", "Overflow memory in use"]]},
+      "ex": "$ free -h",
+      "o": "               total        used        free      shared  buff/cache   available\nMem:           3.8Gi       1.2Gi       0.4Gi        12Mi       2.2Gi       2.3Gi\nSwap:          2.0Gi          0B       2.0Gi",
+      "h": "free kam dikhe to panic na karo, available dekho. Cache RAM ko Linux khud use karta hai aur zarurat par wapas de deta hai."
+    },
+    {
+      "t": "Disk IO and CPU wait",
+      "d": "Slow servers are often waiting on disk, not short of CPU. iostat -x shows per-device utilisation and await (average wait per request); %util near 100 means the device is saturated. vmstat 1 shows wa (IO wait) and the si/so swap columns. sar keeps history so you can see what happened at 3 AM.",
+      "b": {"cols": ["Tool", "Answers"], "rows": [["vmstat 1", "CPU, memory, swap and IO wait per second"], ["iostat -x 1", "Per-disk utilisation and await"], ["iotop", "Which process is doing the IO"], ["sar -u -d -1", "Historical CPU and disk from sysstat"]]},
+      "ex": "$ vmstat 1 3",
+      "o": "procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----\n r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st\n 1  0      0 401024  82140 2210340    0    0    12    48  210  390  2  1 96  1  0",
+      "h": "Server slow hai par CPU free hai? To wa column dekho. wa zyada matlab disk ka intezaar. iostat se pata chalega kaunsi disk busy hai."
+    },
+    {
+      "t": "Watching a single process",
+      "d": "top and htop give a live view; inside top, P sorts by CPU, M by memory, 1 shows per-core usage and k kills. For one process, pidstat -p PID 1 shows its CPU and IO, ps -o shows chosen columns, and /proc/<pid>/ holds everything. For a web server, the connection count from ss is often the real signal.",
+      "b": {"cols": ["Question", "Command"], "rows": [["What is using CPU now?", "top, then press P"], ["What is using memory?", "top, then press M"], ["What is this PID doing?", "pidstat -p 1234 1"], ["How many connections are open?", "ss -s or ss -tan state established | wc -l"]]},
+      "ex": "$ ps -o pid,pcpu,pmem,etime,cmd -p 1204",
+      "o": "  PID %CPU %MEM     ELAPSED CMD\n 1204  0.4  1.2    03:41:22 nginx: worker process",
+      "h": "Ek process ka detail chahiye to pidstat ya ps -o use karo. top poore system ka picture deta hai, ek process ka nahi."
+    }
+  ],
+  "commands": [
+    {"c": "uptime", "w": "Shows how long the system has run and the 1, 5 and 15 minute load averages.", "e": "uptime", "y": "Sabse pehla command jab koi bole server slow hai."},
+    {"c": "top -b -n1 | head -15", "w": "Prints a one-shot snapshot of CPU, memory and top processes.", "e": "top -b -n1 | head -15", "y": "Script me ya quick snapshot ke liye."},
+    {"c": "free -h", "w": "Shows memory and swap totals with an available column.", "e": "free -h", "y": "Memory pressure check karne ke liye, available dekho."},
+    {"c": "vmstat 1 5", "w": "Reports CPU, memory, swap and IO every second for five samples.", "e": "vmstat 1 5", "y": "IO wait aur swap activity dekhne ke liye."},
+    {"c": "iostat -x 1", "w": "Shows per-disk utilisation, await and queue size.", "e": "iostat -x 1 3", "y": "Disk bottleneck confirm karne ke liye."},
+    {"c": "iotop -o", "w": "Shows only processes doing disk IO right now.", "e": "sudo iotop -o", "y": "Kaunsa process disk maar raha hai, ye pata karne ke liye."},
+    {"c": "sar -u 1 5", "w": "Shows CPU usage samples from sysstat, and can show history.", "e": "sar -u 1 5", "y": "Kal raat 3 baje kya hua tha, ye history se dekhne ke liye."},
+    {"c": "ss -s", "w": "Prints a summary of socket counts by state.", "e": "ss -s", "y": "Connection flood ya TIME-WAIT buildup dekhne ke liye."},
+    {"c": "ps -eo pid,ppid,pcpu,pmem,etime,cmd --sort=-pcpu | head", "w": "Lists processes with chosen columns sorted by CPU.", "e": "ps -eo pid,pcpu,pmem,etime,cmd --sort=-pcpu | head", "y": "Top consumers ka clean snapshot lene ke liye."},
+    {"c": "dmesg -T | grep -i 'out of memory'", "w": "Checks whether the OOM killer has fired.", "e": "dmesg -T | grep -i 'killed process'", "y": "Service achanak band hui ho to OOM confirm karne ke liye."}
+  ],
+  "qa": [
+    {"q": "What does load average actually measure?", "a": "The number of processes that are runnable or in uninterruptible sleep, averaged over 1, 5 and 15 minutes. It includes processes waiting on IO, not just CPU. Compare it with the core count to judge whether it is high.", "lv": "Intermediate"},
+    {"q": "A server has load 12 on 4 cores. What does that tell you?", "a": "Demand is about three times capacity, so processes are queuing. Check whether the cause is CPU (top, us/sy high) or IO wait (vmstat wa high, iostat %util near 100), then find the process with pidstat or iotop.", "lv": "Advanced"},
+    {"q": "Why does free show very little free memory but the system is fine?", "a": "Linux uses unused RAM for page cache, which speeds up disk reads and is reclaimed when applications need memory. The available column is the real measure of what is left for new work.", "lv": "Basic"},
+    {"q": "What is swap used for and when is heavy swapping a problem?", "a": "Swap extends memory to disk. A little swap use is normal; constant swapping (si/so above zero in vmstat) means the working set does not fit in RAM and performance collapses because disk is orders of magnitude slower.", "lv": "Intermediate"},
+    {"q": "How do you find which process is causing high disk IO?", "a": "iotop -o lists only processes doing IO, and pidstat -d 1 shows per-process read and write rates. Cross-check the device with iostat -x to see whether it is one disk or the whole array.", "lv": "Advanced"},
+    {"q": "What does %util 100 in iostat mean?", "a": "The device was busy for the whole sample period, so requests are queueing. It usually means the disk is the bottleneck; check await and the queue size, and look for a process doing heavy writes.", "lv": "Advanced"},
+    {"q": "How do you check whether a service died because of memory?", "a": "dmesg -T | grep -i 'killed process' or journalctl -k | grep -i oom shows the OOM killer and which process it chose. Then check the service's memory use and set a limit or add RAM.", "lv": "Intermediate"},
+    {"q": "What is the difference between monitoring and alerting?", "a": "Monitoring collects and shows metrics over time so you can see trends and investigate. Alerting notifies someone when a threshold or condition is met. Good alerting is a small set of signals that require action, not a notification for every metric.", "lv": "Basic"},
+    {"q": "Which metrics would you monitor on every production server?", "a": "CPU load and usage, memory available and swap, disk space and inode usage per filesystem, disk latency, network errors, service up/down, and application-level error rate and response time. Disk space and service state catch most real outages.", "lv": "Intermediate"},
+    {"q": "How do you check how many established connections a web server has?", "a": "ss -tan state established | wc -l gives the count, and ss -s gives a summary by state. Per-port counts come from ss -tan '( sport = :80 )' | wc -l.", "lv": "Intermediate"}
+  ],
+  "mcq": [
+    {"q": "On a 4-core server, which load average means the machine is fully used?", "o": ["1.0", "2.0", "4.0", "16.0"], "a": 2, "e": "Load is compared to core count, so 4.0 on 4 cores is full capacity."},
+    {"q": "Which column in free -h shows what new processes can actually use?", "o": ["free", "available", "buff/cache", "shared"], "a": 1, "e": "available accounts for reclaimable cache."},
+    {"q": "Which vmstat column indicates IO wait?", "o": ["wa", "si", "id", "cs"], "a": 0, "e": "wa is the percentage of time waiting on IO."},
+    {"q": "Which tool shows per-disk utilisation and await?", "o": ["iostat -x", "vmstat", "top", "free"], "a": 0, "e": "iostat -x gives extended device statistics."},
+    {"q": "Which command shows only processes currently doing disk IO?", "o": ["iotop -o", "top -o", "ps aux", "ss -s"], "a": 0, "e": "-o shows only processes with IO activity."},
+    {"q": "What does a %util of 100 in iostat mean?", "o": ["The disk is idle", "The device was busy for the entire sample", "The disk is failing", "IO is cached"], "a": 1, "e": "The device had no idle time in that interval."},
+    {"q": "Which log message shows the OOM killer acted?", "o": ["Killed process", "Segmentation fault", "Disk quota exceeded", "Too many open files"], "a": 0, "e": "The kernel logs 'Out of memory: Killed process'."},
+    {"q": "What is the correct way to judge memory pressure?", "o": ["Look at free only", "Look at available and swap activity", "Look at buff/cache", "Look at shared memory"], "a": 1, "e": "available plus swap in/out shows real pressure."},
+    {"q": "Which command summarises socket counts by state?", "o": ["ss -s", "ss -l", "netstat -r", "ip -s link"], "a": 0, "e": "ss -s prints a summary table of sockets."},
+    {"q": "Which tool keeps historical CPU and disk data for later review?", "o": ["top", "sar", "free", "uptime"], "a": 1, "e": "sysstat's sar stores samples you can query for past times."}
+  ]
+}
