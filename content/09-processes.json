@@ -1,0 +1,76 @@
+{
+  "id": "processes",
+  "title": "Processes & Jobs",
+  "icon": "cpu",
+  "level": "Intermediate",
+  "summary": "See what is running, who is eating the CPU, and how to stop it without taking the server down.",
+  "learn": [
+    {
+      "t": "PID, PPID and the process tree",
+      "d": "Every process has a PID and a parent PID. PID 1 is the init process, systemd on modern systems, and every other process descends from it. ps shows a snapshot, top a live view, pstree the parent-child tree. When a parent dies, children are re-parented to PID 1.",
+      "b": {"cols": ["Column", "Meaning"], "rows": [["PID", "Process ID"], ["PPID", "Parent process ID"], ["STAT", "R running, S sleeping, D uninterruptible, Z zombie"], ["TIME", "Total CPU time used"], ["COMMAND", "What is running"]]},
+      "ex": "$ ps -ef | head -3",
+      "o": "UID        PID  PPID  C STIME TTY          TIME CMD\nroot         1     0  0 Dec20 ?        00:00:04 /sbin/init\nroot       812     1  0 Dec20 ?        00:00:00 /usr/sbin/sshd -D",
+      "h": "PID 1 sabka baap hai (systemd). Koi process mar jaye to uske bachche PID 1 ke paas chale jate hain. Isi liye zombie process ka parent dhoondhna padta hai."
+    },
+    {
+      "t": "Signals: kill is not always kill -9",
+      "d": "kill sends a signal, it does not necessarily kill. SIGTERM (15) is the polite request: the process can save state and exit. SIGKILL (9) cannot be caught and stops the process immediately, but the service manager may restart it and data may be lost. SIGINT (2) is Ctrl+C, SIGHUP (1) is often reload, SIGSTOP and SIGCONT pause and resume.",
+      "b": {"cols": ["Signal", "Number", "Behaviour"], "rows": [["SIGHUP", "1", "Hang up or reload configuration"], ["SIGINT", "2", "Ctrl+C interrupt"], ["SIGTERM", "15", "Ask to terminate cleanly (default)"], ["SIGKILL", "9", "Force kill, cannot be caught"], ["SIGSTOP", "19", "Pause the process"]]},
+      "ex": "$ kill 4521\n$ kill -9 4521",
+      "o": "",
+      "h": "Pehle normal kill (SIGTERM) karo, service ko band hone ka mauka do. -9 sirf tab jab wo bilkul na maane, kyunki -9 se data corrupt ho sakta hai."
+    },
+    {
+      "t": "Foreground, background and keeping a job alive",
+      "d": "A command started with & runs in the background; jobs lists them, fg brings one back, bg resumes a stopped one. When you close the terminal, background jobs get SIGHUP and die, unless you started them with nohup or inside screen, tmux, or better still as a systemd service.",
+      "b": {"cols": ["Need", "Use"], "rows": [["Run in background", "command &"], ["Survive logout", "nohup command &"], ["Detach fully", "tmux or screen"], ["Permanent service", "systemd unit"]]},
+      "ex": "$ nohup ./backup.sh > /var/log/backup.log 2>&1 &",
+      "o": "[1] 5821\nnohup: ignoring input and appending output to 'nohup.out'",
+      "h": "Production me long job ko & se nahi chalate, systemd service banate hain. Warna SSH band hote hi kaam ruk jata hai."
+    },
+    {
+      "t": "Priority: nice and renice",
+      "d": "nice values run from -20 (highest priority) to 19 (lowest), and the default is 0. Only root can lower the nice value. Use nice to start a heavy job politely and renice to lower the priority of something already running, so the database keeps getting CPU.",
+      "b": {"cols": ["Command", "Effect"], "rows": [["nice -n 10 tar -czf b.tar.gz /data", "Start with low priority"], ["renice 15 -p 4521", "Lower priority of a running process"], ["renice -5 -p 4521", "Raise priority (root only)"], ["ionice -c3 -p 4521", "Low disk IO priority"]]},
+      "ex": "$ renice 15 -p 4521",
+      "o": "4521 (process ID) old priority 0, new priority 15",
+      "h": "Backup ya compression jaise kaam ko nice 10 se chalao, taaki user ka kaam slow na ho. CPU par asar hota hai, disk par ionice se."
+    }
+  ],
+  "commands": [
+    {"c": "ps aux --sort=-%cpu | head", "w": "Lists processes sorted by CPU use, highest first.", "e": "ps aux --sort=-%cpu | head", "y": "Server slow hai to sabse pehle kaun CPU kha raha hai, ye dekho."},
+    {"c": "ps -ef --forest", "w": "Shows all processes with parent-child indentation.", "e": "ps -ef --forest", "y": "Kaunsi service kis process ko spawn kar rahi hai, ye samajhne ke liye."},
+    {"c": "top -o %MEM", "w": "Live process view sorted by memory usage.", "e": "top -o %MEM", "y": "OOM kill ka case me kaun memory kha raha hai, ye dekhne ke liye."},
+    {"c": "pgrep -af nginx", "w": "Finds processes by name and prints PID with the full command line.", "e": "pgrep -af nginx", "y": "PID dhoondhne ke liye bina ps | grep ke."},
+    {"c": "kill -15 PID", "w": "Sends SIGTERM so the process can shut down cleanly.", "e": "kill -15 4521", "y": "Pehla attempt hamesha yahi hona chahiye."},
+    {"c": "kill -9 PID", "w": "Force-kills a process that ignores SIGTERM.", "e": "kill -9 4521", "y": "Sirf tab jab process hang ho gaya ho aur normal kill kaam na kare."},
+    {"c": "nice -n 10 tar -czf backup.tar.gz /data", "w": "Starts a command with lower CPU priority.", "e": "nice -n 10 tar -czf /root/data.tar.gz /data", "y": "Heavy backup chalate waqt live traffic ko slow na karne ke liye."},
+    {"c": "jobs -l", "w": "Lists background jobs of the current shell with PIDs.", "e": "jobs -l", "y": "Ek hi terminal me kai kaam chal rahe hon to unka status dekhne ke liye."},
+    {"c": "systemctl status nginx", "w": "Shows whether a service is running, its PID and recent log lines.", "e": "systemctl status nginx", "y": "Service process ka haal jaanne ka sabse seedha tarika."}
+  ],
+  "qa": [
+    {"q": "What is the difference between kill and kill -9?", "a": "kill sends SIGTERM by default, which the process can catch to close files and exit cleanly. kill -9 sends SIGKILL, which cannot be caught or ignored, so the process stops immediately with no cleanup. Use -9 only after a normal kill fails.", "lv": "Basic"},
+    {"q": "What is a zombie process and how do you deal with it?", "a": "A zombie has finished but its parent has not read its exit status, so it stays in the process table with state Z. It uses no CPU or memory. You cannot kill a zombie; you fix or restart the parent so it reaps children, and if the parent is init the zombie disappears on its own.", "lv": "Advanced"},
+    {"q": "What is the difference between a process in state D and state S?", "a": "S is interruptible sleep, waiting for an event such as input or a timer, which is normal. D is uninterruptible sleep, usually blocked on disk or network IO; a D-state process cannot be killed even with -9 until the IO completes, which usually points to a storage problem.", "lv": "Advanced"},
+    {"q": "How do you find the top 5 memory-consuming processes?", "a": "ps aux --sort=-%mem | head -6 (the extra line is the header). Inside top press M to sort by memory, or use top -o %MEM.", "lv": "Basic"},
+    {"q": "What happens to a background job when you close the terminal?", "a": "The shell sends SIGHUP to its jobs, so a plain command & dies. nohup makes it ignore SIGHUP, and screen or tmux keep a session alive on the server. For anything that must survive, a systemd service is the correct answer.", "lv": "Intermediate"},
+    {"q": "What do nice values mean?", "a": "They range from -20 (highest priority) to 19 (lowest), with 0 as default. Lower numbers get more CPU. Only root can set negative values; a normal user can only raise the nice value of their own processes.", "lv": "Intermediate"},
+    {"q": "How do you restart a process without killing the whole service?", "a": "Use the service manager: systemctl restart <service> restarts cleanly with the unit's settings. If you must signal the process directly, SIGHUP often makes it reload its configuration without dropping connections.", "lv": "Intermediate"},
+    {"q": "What is the OOM killer?", "a": "When memory is exhausted the kernel's out-of-memory killer selects a process and kills it to keep the system alive. It usually picks the largest memory user. dmesg or journalctl -k shows 'Out of memory: Killed process'. The fix is memory limits, tuning, or more RAM, not disabling the killer.", "lv": "Advanced"},
+    {"q": "How do you see the environment variables of a running process?", "a": "cat /proc/<pid>/environ, with values separated by null bytes, so use tr '\\0' '\\n' to read it. This is useful when a service behaves differently from your shell because its environment is different.", "lv": "Advanced"},
+    {"q": "How do you run a command so it keeps running after logout, and check it later?", "a": "nohup ./job.sh > job.log 2>&1 & then disown if needed, and check with ps -p PID or tail job.log. Better: write a systemd service so it is supervised and restarts automatically.", "lv": "Intermediate"}
+  ],
+  "mcq": [
+    {"q": "Which signal does kill send by default?", "o": ["SIGKILL (9)", "SIGTERM (15)", "SIGINT (2)", "SIGHUP (1)"], "a": 1, "e": "kill defaults to SIGTERM, a clean termination request."},
+    {"q": "Which signal cannot be caught or ignored?", "o": ["SIGTERM", "SIGINT", "SIGKILL", "SIGHUP"], "a": 2, "e": "SIGKILL is handled by the kernel and cannot be trapped."},
+    {"q": "What does state Z in ps mean?", "o": ["The process is sleeping", "The process is a zombie waiting to be reaped", "The process is stopped", "The process is running with high priority"], "a": 1, "e": "Z means the process finished but its exit status was not collected."},
+    {"q": "Which command shows processes sorted by memory use?", "o": ["ps aux --sort=-%mem", "ps -ef --sort=cpu", "top -o %CPU", "free -m"], "a": 0, "e": "-%mem sorts descending by memory percentage."},
+    {"q": "What does nohup protect a process from?", "o": ["The OOM killer", "SIGHUP when the terminal closes", "Being killed by SIGKILL", "Running as root"], "a": 1, "e": "nohup makes the process ignore the hang-up signal."},
+    {"q": "Which nice value gives the lowest priority a normal user can set?", "o": ["-20", "0", "19", "100"], "a": 2, "e": "19 is the lowest priority; negative values need root."},
+    {"q": "Which command lowers the priority of an already running process?", "o": ["nice 15 -p 4521", "renice 15 -p 4521", "chrt -p 4521", "kill -15 4521"], "a": 1, "e": "renice changes the nice value of a running process."},
+    {"q": "What is PID 1 on a systemd system?", "o": ["The kernel", "systemd, the init process", "The login shell", "kthreadd"], "a": 1, "e": "systemd runs as PID 1 and parents the rest of the tree."},
+    {"q": "Which command shows a process tree with parents and children?", "o": ["ps -ef --forest", "ps aux | sort", "top -H", "jobs -l"], "a": 0, "e": "--forest indents children under their parent."},
+    {"q": "Which state means a process cannot be killed until IO completes?", "o": ["S", "R", "D", "Z"], "a": 2, "e": "D is uninterruptible sleep, typically blocked on disk or network IO."}
+  ]
+}
