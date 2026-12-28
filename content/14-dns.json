@@ -1,0 +1,76 @@
+{
+  "id": "dns",
+  "title": "DNS",
+  "icon": "globe",
+  "level": "Intermediate",
+  "summary": "Records, resolvers and the dig commands that answer why the name does not resolve.",
+  "learn": [
+    {
+      "t": "What DNS does and who answers",
+      "d": "DNS turns names into IP addresses and other records. A resolver asks the root servers, then the TLD servers, then the authoritative server for the domain, and caches the answer for its TTL. On a Linux host the resolver list is in /etc/resolv.conf, and the order of lookup sources is set in /etc/nsswitch.conf.",
+      "b": {"cols": ["Piece", "Job"], "rows": [["Resolver", "Asks upstream DNS and caches answers"], ["Authoritative server", "Holds the real records for a zone"], ["/etc/resolv.conf", "Which DNS servers to ask"], ["TTL", "How long an answer may be cached"]]},
+      "ex": "$ cat /etc/resolv.conf",
+      "o": "nameserver 127.0.0.53\noptions edns0 trust-ad\nsearch internal.lan",
+      "h": "Naam resolve nahi ho raha to do sawaal: kis DNS se pooch raha hai, aur usne kya jawab diya. resolv.conf aur dig se dono pata chal jate hain."
+    },
+    {
+      "t": "Record types you must know",
+      "d": "A maps a name to IPv4, AAAA to IPv6, CNAME makes one name an alias of another, MX points to mail servers with a priority, TXT holds text such as SPF and domain verification, NS lists the authoritative name servers, PTR does reverse lookup from IP to name, and SOA holds zone metadata including the serial number that must increase on every change.",
+      "b": {"cols": ["Type", "Example", "Meaning"], "rows": [["A", "web01 IN A 10.0.0.12", "IPv4 address"], ["CNAME", "www IN CNAME web01", "Alias to another name"], ["MX", "@ IN MX 10 mail", "Mail server, lower number first"], ["TXT", "@ IN TXT \"v=spf1 ...\"", "Text, used for SPF and verification"], ["PTR", "12 IN PTR web01.lan.", "Reverse lookup"]]},
+      "ex": "$ dig +short A example.com\n$ dig +short MX gmail.com",
+      "o": "93.184.216.34\n5 gmail-smtp-in.l.google.com.",
+      "h": "A = address, CNAME = alias, MX = mail, TXT = text jaise SPF, PTR = reverse. Interview me ye chaar sabse zyada poochhe jate hain."
+    },
+    {
+      "t": "dig: the command that answers the question",
+      "d": "dig prints the full answer with the question, answer, authority and additional sections. +short gives just the answer, @server asks a specific server, -x does a reverse lookup, +trace walks from the root. On a server that uses systemd-resolved, resolvectl status shows the effective DNS servers, which may not be what resolv.conf appears to say.",
+      "b": {"cols": ["Task", "Command"], "rows": [["Simple lookup", "dig example.com"], ["Answer only", "dig +short example.com"], ["Ask 8.8.8.8", "dig @8.8.8.8 example.com"], ["Reverse lookup", "dig -x 10.0.0.12"], ["Check local resolver", "resolvectl status"]]},
+      "ex": "$ dig @8.8.8.8 web01.internal.lan",
+      "o": ";; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN\n;; QUESTION SECTION:\n;web01.internal.lan.  IN  A",
+      "h": "NXDOMAIN matlab naam exist hi nahi karta. Public DNS se internal naam kabhi resolve nahi honge, kyunki wo private DNS me hain."
+    },
+    {
+      "t": "BIND: running your own zone",
+      "d": "BIND (named) is the classic DNS server. named.conf declares zones, and a zone file holds the records. The SOA serial must increase on every change or secondaries will not pick it up. Check a zone file with named-checkzone and the configuration with named-checkconf before reloading with rndc reload.",
+      "b": {"cols": ["File", "Purpose"], "rows": [["/etc/named.conf", "Global config and zone declarations"], ["/var/named/db.example.lan", "Zone file with records"], ["named-checkconf", "Syntax check for the config"], ["named-checkzone example.lan db.example.lan", "Syntax check for a zone"]]},
+      "ex": "$ named-checkzone example.lan /var/named/db.example.lan",
+      "o": "zone example.lan/IN: loaded serial 2026122801\nOK",
+      "h": "Zone file badlo to serial number badhao, warna secondary server purana data serve karta rahega. Reload se pehle checkzone chalao."
+    }
+  ],
+  "commands": [
+    {"c": "dig example.com", "w": "Queries DNS and prints the full answer with sections and timing.", "e": "dig example.com", "y": "DNS troubleshooting ka main command."},
+    {"c": "dig +short example.com", "w": "Prints only the resolved address.", "e": "dig +short example.com", "y": "Script me ya quick check ke liye."},
+    {"c": "dig @8.8.8.8 example.com", "w": "Asks a specific DNS server instead of the local resolver.", "e": "dig @8.8.8.8 example.com", "y": "Local DNS galat jawab de raha hai to compare karne ke liye."},
+    {"c": "dig -x 10.0.0.12", "w": "Performs a reverse lookup from IP to name.", "e": "dig -x 10.0.0.12", "y": "PTR record sahi hai ya nahi, ye check karne ke liye."},
+    {"c": "dig MX gmail.com +short", "w": "Shows the mail exchangers for a domain.", "e": "dig MX gmail.com +short", "y": "Mail delivery problem me MX record check karne ke liye."},
+    {"c": "resolvectl status", "w": "Shows the DNS servers and search domains actually in use with systemd-resolved.", "e": "resolvectl status", "y": "resolv.conf confusing lage to asli servers yahan dikhte hain."},
+    {"c": "named-checkconf", "w": "Checks the BIND configuration file for syntax errors.", "e": "named-checkconf", "y": "named.conf edit karne ke baad reload se pehle."},
+    {"c": "rndc reload", "w": "Reloads BIND zones and configuration without restarting.", "e": "rndc reload", "y": "Zone change apply karne ke liye, service band kiye bina."},
+    {"c": "host example.com", "w": "Simple DNS lookup tool with short output.", "e": "host example.com", "y": "dig se chhota aur seedha output chahiye to."}
+  ],
+  "qa": [
+    {"q": "What happens step by step when you type a domain in a browser?", "a": "The resolver checks its cache, then asks a root server, which points to the TLD servers, which point to the domain's authoritative name servers. The authoritative server returns the A record, the resolver caches it for the TTL and returns the IP. The browser then opens a TCP connection to that IP.", "lv": "Basic"},
+    {"q": "What is the difference between an A record and a CNAME?", "a": "An A record maps a name directly to an IPv4 address. A CNAME maps a name to another name, which is then resolved. CNAMEs cannot exist at the zone apex and cannot coexist with other records at the same name.", "lv": "Basic"},
+    {"q": "What is TTL and why does it matter during a migration?", "a": "TTL is how long a resolver may cache a record. Before moving a service, lower the TTL to a few minutes, wait for the old TTL to expire, then change the record; otherwise clients keep using the old IP for hours.", "lv": "Intermediate"},
+    {"q": "What is the SOA serial and why must it increase?", "a": "The SOA record's serial number identifies the zone version. Secondary servers compare serials to decide whether to transfer, so if you change records without increasing the serial the change never propagates to them.", "lv": "Advanced"},
+    {"q": "A name does not resolve on one server but works everywhere else. What do you check?", "a": "cat /etc/resolv.conf for the DNS servers, resolvectl status if systemd-resolved is in use, /etc/nsswitch.conf for lookup order, /etc/hosts for a stale override, and dig @<server> to see whether the configured server actually answers.", "lv": "Intermediate"},
+    {"q": "What does NXDOMAIN mean?", "a": "The name does not exist in the queried zone: the server answered authoritatively that there is no such record. It is different from SERVFAIL, which means the server could not complete the lookup.", "lv": "Intermediate"},
+    {"q": "What is a PTR record used for?", "a": "Reverse DNS: it maps an IP address back to a name. Mail servers check it to reduce spam, and logs look friendlier with it. It lives in the in-addr.arpa zone for IPv4 and ip6.arpa for IPv6.", "lv": "Intermediate"},
+    {"q": "Which port does DNS use?", "a": "UDP port 53 for normal queries because they are small and fast, and TCP port 53 for large responses, zone transfers and DNSSEC. If UDP is blocked but TCP is open, lookups can appear to hang.", "lv": "Basic"},
+    {"q": "What is the difference between a recursive and an authoritative DNS server?", "a": "A recursive resolver does the work of finding the answer and caches it for clients. An authoritative server holds the actual zone data and answers only for the domains it is responsible for.", "lv": "Intermediate"},
+    {"q": "How do you test that a new zone file is correct before reloading BIND?", "a": "named-checkzone <zone> <file> validates the zone file, and named-checkconf validates named.conf. Then rndc reload and query the server directly with dig @localhost <name> to confirm the answer.", "lv": "Advanced"}
+  ],
+  "mcq": [
+    {"q": "Which record maps a name to an IPv4 address?", "o": ["AAAA", "A", "CNAME", "PTR"], "a": 1, "e": "A is IPv4; AAAA is IPv6."},
+    {"q": "Which record type points mail to a server?", "o": ["MX", "TXT", "NS", "SOA"], "a": 0, "e": "MX records name mail exchangers with a priority."},
+    {"q": "Which command prints only the resolved IP for a name?", "o": ["dig example.com", "dig +short example.com", "dig -x example.com", "host -v example.com"], "a": 1, "e": "+short prints just the answer data."},
+    {"q": "What does NXDOMAIN mean?", "o": ["The server is down", "The name does not exist", "The answer was cached", "The query was refused for policy reasons"], "a": 1, "e": "NXDOMAIN is an authoritative no-such-name answer."},
+    {"q": "Which port does DNS primarily use?", "o": ["TCP 53 only", "UDP 53", "UDP 123", "TCP 43"], "a": 1, "e": "Queries use UDP 53; TCP 53 handles large responses and transfers."},
+    {"q": "What does a CNAME record do?", "o": ["Maps a name to another name", "Maps a name to an IPv4 address", "Holds mail server priority", "Defines the zone serial"], "a": 0, "e": "CNAME is an alias; the target name is then resolved."},
+    {"q": "Why must the SOA serial increase after a zone change?", "o": ["To reset the TTL", "So secondary servers know to transfer the zone", "To sign the zone", "To clear the cache"], "a": 1, "e": "Secondaries compare serials to decide whether to refresh."},
+    {"q": "Which command does a reverse DNS lookup for 10.0.0.12?", "o": ["dig 10.0.0.12", "dig -x 10.0.0.12", "dig +reverse 10.0.0.12", "host -r 10.0.0.12"], "a": 1, "e": "-x builds the in-addr.arpa query."},
+    {"q": "Which file lists the DNS servers a Linux host uses?", "o": ["/etc/hosts", "/etc/resolv.conf", "/etc/nsswitch.conf", "/etc/dns.conf"], "a": 1, "e": "resolv.conf holds nameserver entries."},
+    {"q": "Which command validates a BIND zone file?", "o": ["named-checkzone", "named-checkconf", "rndc status", "dig +validate"], "a": 0, "e": "named-checkzone checks a zone file; named-checkconf checks the main config."}
+  ]
+}
