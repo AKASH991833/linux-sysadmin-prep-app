@@ -1,0 +1,75 @@
+{
+  "id": "basics",
+  "title": "Linux Basics",
+  "icon": "terminal",
+  "level": "Basic",
+  "summary": "What Linux really is, how commands work, and the few ideas that everything else in this app builds on.",
+  "learn": [
+    {
+      "t": "Linux is a kernel, a distribution is what you install",
+      "d": "Linux by itself is only the kernel: the part that talks to the hardware and manages memory, CPU, processes and files. What you actually install (Ubuntu, RHEL, Rocky, Debian, CentOS Stream) is a distribution: the Linux kernel plus a shell, a package manager, init system and tools. As a sysadmin you work with the distribution, but when someone says \"Linux server\" they mean the whole stack.",
+      "b": {"cols": ["Part", "Its job"], "rows": [["Kernel", "Hardware drivers, memory, CPU scheduling, filesystems"], ["Shell", "Reads what you type and asks the kernel to do it"], ["Package manager", "Installs and updates software (apt, dnf, yum)"], ["systemd", "Starts services at boot and keeps them running"]]},
+      "ex": "$ cat /etc/os-release",
+      "o": "PRETTY_NAME=\"Ubuntu 22.04.4 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"22.04\"",
+      "h": "Kernel alag cheez hai, OS alag. Ubuntu ek distribution hai jo Linux kernel ke upar bana hai. Interview me pucha jaye to pehle kernel batao, phir distro."
+    },
+    {
+      "t": "How every command is built",
+      "d": "Every command has the same shape: the command name, then options that start with a dash, then arguments such as a file or path. The shell prints a prompt, $ for a normal user and # for root. man command opens the manual page, and almost every command also answers --help.",
+      "b": {"cols": ["Piece", "Example", "Meaning"], "rows": [["Command", "ls", "The program to run"], ["Option", "-l", "Change the output (long format)"], ["Option", "-a", "Change the output (show hidden files)"], ["Argument", "/var/log", "What to work on"]]},
+      "ex": "$ ls -l /var/log",
+      "o": "total 2048\ndrwxr-x--- 2 root adm    4096 Dec 28 03:14 apt\ndrwxr-xr-x 2 root root   4096 Dec 28 03:14 journal\n-rw-r----- 1 root adm  120388 Dec 28 10:02 syslog",
+      "h": "Pattern yaad rakho: command, phir -option, phir path. Option se behaviour badalta hai, argument se batata hai kis file ya folder par kaam karna hai."
+    },
+    {
+      "t": "Absolute paths, relative paths, and the shortcuts",
+      "d": "An absolute path starts at the root / and points to the same place no matter where you are. A relative path starts from your current directory. Three shortcuts save typing: . is the current directory, .. is the parent directory, and ~ is your home directory.",
+      "b": {"cols": ["Path", "Type", "Where it lands"], "rows": [["/var/log/syslog", "Absolute", "/var/log/syslog from anywhere"], ["logs/syslog", "Relative", "inside the current directory"], ["..", "Relative", "one directory up"], ["~", "Shortcut", "/home/yourname"]]},
+      "ex": "$ cd /var/log\n$ cd ..\n$ pwd",
+      "o": "/var",
+      "h": "Slash se shuru matlab absolute. Bina slash matlab jahan tum abhi ho wahi se relative. cd .. se ek folder peeche, cd ~ se seedha home."
+    },
+    {
+      "t": "Everything is a file",
+      "d": "In Linux, devices and even kernel settings show up as files. /dev/sda is the first disk, /dev/null throws away anything written to it, /proc/cpuinfo is live CPU information. The first character of an ls -l line tells you the file type.",
+      "b": {"cols": ["Char", "Type", "Real example"], "rows": [["-", "Regular file", "/etc/hostname"], ["d", "Directory", "/etc"], ["l", "Symbolic link", "/etc/mtab"], ["b", "Block device", "/dev/sda"], ["c", "Character device", "/dev/null"]]},
+      "ex": "$ ls -l /dev/null\n$ echo test > /dev/null",
+      "o": "crw-rw-rw- 1 root root 1, 3 Dec 20 10:00 /dev/null",
+      "h": "Device bhi ek file hai. Isi liye echo test > /dev/null likhne par output khatam ho jata hai, kahin save nahi hota. Scripts me output chhupane ke liye yahi use hota hai."
+    }
+  ],
+  "commands": [
+    {"c": "uname -a", "w": "Prints kernel name, hostname, kernel version, architecture and build date.", "e": "uname -a", "y": "Kernel version poochha jaye interview me to uname -r kaafi hai, uname -a pura detail deta hai."},
+    {"c": "cat /etc/os-release", "w": "Shows which distribution and version you are running.", "e": "cat /etc/os-release", "y": "Jab pata karna ho ki server Ubuntu hai ya RHEL, kyunki package manager isi par depend karta hai."},
+    {"c": "pwd", "w": "Prints the absolute path of the directory you are in.", "e": "pwd", "y": "Script me ya SSH ke baad confirm karne ke liye ki tum kahan ho."},
+    {"c": "whoami", "w": "Prints the user name you are currently logged in as.", "e": "whoami", "y": "Root me kaam kar rahe ho ya normal user, ye confirm karne ke liye."},
+    {"c": "id", "w": "Shows your user id, primary group and all group memberships.", "e": "id", "y": "Permission problem aaye to pehle id dekho, kyunki group membership se access milta hai."},
+    {"c": "man ls", "w": "Opens the manual page for a command, with every option explained.", "e": "man ls", "y": "Kisi option ka matlab bhool jao to man sabse sachcha source hai, Google se bhi pehle."},
+    {"c": "history", "w": "Lists the commands you ran earlier in this shell.", "e": "history | tail -20", "y": "Kal jo command chalayi thi wo yaad nahi to history se wahi wapas mil jati hai."},
+    {"c": "date", "w": "Shows the current date, time and timezone.", "e": "date", "y": "Log timestamps aur cron timing check karne ke liye."}
+  ],
+  "qa": [
+    {"q": "What is the difference between Linux and a Linux distribution?", "a": "Linux is only the kernel: it manages hardware, memory, processes and filesystems. A distribution is the kernel plus everything needed to use it: shell, package manager, init system, utilities and a default configuration. Ubuntu, RHEL and Rocky are distributions; all of them run the Linux kernel.", "lv": "Basic"},
+    {"q": "What does the # prompt mean compared to $?", "a": "$ means you are a normal user, # means you are logged in as root. On a production server you should normally see $, and use sudo for the few commands that need root.", "lv": "Basic"},
+    {"q": "How do you check the kernel version and the OS version?", "a": "Kernel: uname -r for just the version, uname -a for everything. OS: cat /etc/os-release (or hostnamectl on systemd systems). uname alone never tells you the distribution.", "lv": "Basic"},
+    {"q": "Which directory is the top of the filesystem?", "a": "The root directory, written as a single slash /. Every other path is below it. There is no C: drive in Linux: each disk is mounted somewhere under /.", "lv": "Basic"},
+    {"q": "How do you find out what a command's options do?", "a": "man command opens the full manual. command --help gives a shorter summary. man -k keyword searches the manuals by keyword, and apropos does the same thing.", "lv": "Basic"},
+    {"q": "What is a shell?", "a": "A program that reads the commands you type, expands them (variables, wildcards, pipes) and asks the kernel to run the resulting programs. bash is the default on most distributions; sh, zsh and dash are others. The shell is not the kernel and not the terminal.", "lv": "Basic"},
+    {"q": "How do you check which shell you are using?", "a": "echo $SHELL shows your login shell. ps -p $$ shows the shell running right now, which can differ if you started another one. cat /etc/passwd | grep username shows the shell set for that account.", "lv": "Intermediate"},
+    {"q": "A command says command not found. What do you check?", "a": "Three things: whether the package is installed (rpm -q or dpkg -l), whether the binary exists (which or command -v), and whether its directory is in PATH (echo $PATH). A typo is the most common cause.", "lv": "Basic"},
+    {"q": "What is the difference between a runlevel and a systemd target?", "a": "Runlevels were the old SysV way of describing boot states (0 halt, 1 single user, 3 multi-user, 5 graphical, 6 reboot). systemd replaced them with targets: multi-user.target is roughly runlevel 3 and graphical.target roughly runlevel 5. systemctl get-default shows the current default target.", "lv": "Intermediate"},
+    {"q": "What is /dev/null and when do you use it?", "a": "A special device file that discards everything written to it and returns end-of-file when read. Common uses: hiding output (command > /dev/null) or hiding errors (command 2> /dev/null). It is not a place to store data.", "lv": "Basic"}
+  ],
+  "mcq": [
+    {"q": "Which command prints only the kernel version?", "o": ["uname -r", "uname -m", "cat /etc/os-release", "lscpu"], "a": 0, "e": "uname -r prints the kernel release; -m prints the machine architecture."},
+    {"q": "You see a # at the shell prompt. What does it mean?", "o": ["The last command failed", "You are logged in as root", "You are in the root directory", "The shell is in safe mode"], "a": 1, "e": "The prompt # marks a root shell; $ marks a normal user."},
+    {"q": "Which of these is an absolute path?", "o": ["etc/passwd", "./etc/passwd", "/etc/passwd", "../etc/passwd"], "a": 2, "e": "Only a path starting with / is absolute and independent of the current directory."},
+    {"q": "What does ~ represent on the command line?", "o": ["The root directory", "The previous directory", "The home directory of the current user", "The current directory"], "a": 2, "e": "~ expands to the current user's home directory, usually /home/username."},
+    {"q": "In ls -l output, what does the first character d mean?", "o": ["The file is deleted", "The entry is a directory", "The file is a device", "The file has default permissions"], "a": 1, "e": "d is a directory; - is a regular file, l a symlink, b a block device."},
+    {"q": "Which file tells you the distribution name and version?", "o": ["/etc/os-release", "/etc/hostname", "/proc/version", "/etc/fstab"], "a": 0, "e": "/etc/os-release holds PRETTY_NAME and VERSION_ID for the distribution."},
+    {"q": "Which command shows the absolute path of your current directory?", "o": ["ls", "pwd", "cd", "whereis"], "a": 1, "e": "pwd means print working directory."},
+    {"q": "Where does the output go when you run echo test > /dev/null?", "o": ["It is appended to a log", "It is stored in /tmp", "It is discarded", "It fails with an error"], "a": 2, "e": "/dev/null discards all writes, which is why it is used to silence output."},
+    {"q": "What does man -k password do?", "o": ["Opens the manual for the password command", "Searches manual page names and descriptions for password", "Shows the password of a user", "Lists installed password packages"], "a": 1, "e": "man -k (same as apropos) searches manual page descriptions by keyword."},
+    {"q": "Which of these is a Linux shell?", "o": ["bash", "systemd", "grub", "ext4"], "a": 0, "e": "bash is a shell; systemd is the init system, grub the bootloader, ext4 a filesystem."}
+  ]
+}
