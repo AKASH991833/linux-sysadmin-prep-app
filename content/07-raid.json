@@ -1,0 +1,75 @@
+{
+  "id": "raid",
+  "title": "RAID",
+  "icon": "layers",
+  "level": "Intermediate",
+  "summary": "Which RAID level survives which failure, and the mdadm commands that get you there.",
+  "learn": [
+    {
+      "t": "What RAID actually buys you",
+      "d": "RAID combines several disks into one logical device for speed, redundancy or both. It protects against a disk dying, not against deleting a file, a corrupted filesystem or a stolen server. RAID is not a backup, and rebuilding a large array can take hours during which performance drops.",
+      "b": {"cols": ["Level", "Minimum disks", "Survives", "Space cost"], "rows": [["RAID 0", "2", "No disk failure", "0%"], ["RAID 1", "2", "One disk", "50%"], ["RAID 5", "3", "One disk", "One disk"], ["RAID 6", "4", "Two disks", "Two disks"], ["RAID 10", "4", "One per mirror pair", "50%"]]},
+      "ex": "$ cat /proc/mdstat",
+      "o": "Personalities : [raid1] [raid6] [raid5] [raid4]\nmd0 : active raid1 sdc1[1] sdb1[0]\n      1046528 blocks super 1.2 [2/2] [UU]",
+      "h": "RAID disk fail hone se bachata hai, file delete hone se nahi. Isliye RAID ke sath backup bhi chahiye, dono alag cheez hain."
+    },
+    {
+      "t": "RAID 0, 1, 5, 6, 10 in interview words",
+      "d": "RAID 0 stripes data across disks: fast, all space usable, one disk gone means all data gone. RAID 1 mirrors, so each disk holds a full copy. RAID 5 stripes with one parity block per stripe, surviving one disk failure. RAID 6 uses two parity blocks and survives two. RAID 10 mirrors then stripes, giving good speed and redundancy at the cost of half the space.",
+      "b": {"cols": ["Level", "Write speed", "Read speed", "Use it for"], "rows": [["RAID 0", "Fastest", "Fastest", "Scratch or cache, never data"], ["RAID 1", "Moderate", "Fast", "OS disks, small databases"], ["RAID 5", "Slow (parity)", "Fast", "File servers, read-heavy"], ["RAID 10", "Fast", "Fastest", "Databases, high IO"]]},
+      "ex": "$ mdadm --detail /dev/md0",
+      "o": "        Raid Level : raid1\n     Array Size : 1046528 (1022.00 MiB)\n   Raid Devices : 2\n  Total Devices : 2\n           State : clean",
+      "h": "Yaad rakhne ka simple rule: 0 speed, 1 copy, 5 ek disk ki galti maaf, 6 do disk, 10 speed plus copy lekin aadhi jagah chali jati hai."
+    },
+    {
+      "t": "Building and replacing a disk with mdadm",
+      "d": "mdadm creates and manages software RAID on Linux. --create makes an array, --detail shows it, and /proc/mdstat is the live status. When a disk fails, mdadm --manage --remove takes it out, the new disk is added with --add, and the array rebuilds itself. Persistent configuration lives in /etc/mdadm/mdadm.conf or /etc/mdadm.conf.",
+      "b": {"cols": ["Task", "Command"], "rows": [["Create RAID 1", "mdadm --create /dev/md0 --level=1 --raid-devices=2 /dev/sdb /dev/sdc"], ["Status", "cat /proc/mdstat"], ["Remove failed disk", "mdadm /dev/md0 --remove /dev/sdb"], ["Add replacement", "mdadm /dev/md0 --add /dev/sdb"], ["Save config", "mdadm --detail --scan >> /etc/mdadm.conf"]]},
+      "ex": "$ mdadm --create /dev/md0 --level=1 --raid-devices=2 /dev/sdb /dev/sdc",
+      "o": "mdadm: Note: this array has metadata at the start and\nmdadm: Defaulting to version 1.2 metadata\nmdadm: array /dev/md0 started.",
+      "h": "Disk fail hui to panic nahi karna: remove karo, nayi disk add karo, rebuild khud chalu ho jata hai. /proc/mdstat me [UU] matlab dono disk theek hain."
+    },
+    {
+      "t": "Hardware RAID vs software RAID",
+      "d": "Hardware RAID is done by a controller card with its own cache and battery, and the OS sees one disk. Software RAID is done by the kernel with mdadm, uses CPU and RAM, and is free and portable. On cloud servers, RAID is usually configured in software or handled by the provider's storage layer, and you never see the physical disks.",
+      "b": {"cols": ["Aspect", "Hardware RAID", "Software RAID (mdadm)"], "rows": [["Cost", "Controller card", "Free"], ["CPU use", "None", "Small"], ["Visibility", "OS sees one disk", "OS sees each disk"], ["Replace disk", "Controller utility", "mdadm --add"]]},
+      "ex": "$ lsblk -o NAME,SIZE,TYPE",
+      "o": "NAME      SIZE TYPE\nsdb      10G disk\n└─md0    10G raid1\nsdc      10G disk\n└─md0    10G raid1",
+      "h": "Cloud me zyadatar software RAID ya provider ka storage milta hai. Interview me dono ka difference bata dena, hardware me controller ka cache aur battery hoti hai."
+    }
+  ],
+  "commands": [
+    {"c": "cat /proc/mdstat", "w": "Shows every software RAID array, its level, member disks and rebuild status.", "e": "cat /proc/mdstat", "y": "Sabse pehla command jab RAID ki health check karni ho."},
+    {"c": "mdadm --detail /dev/md0", "w": "Shows full detail of an array: level, state, devices and UUID.", "e": "mdadm --detail /dev/md0", "y": "Kaunsi disk fail hui aur array degraded hai ya nahi, ye dekhne ke liye."},
+    {"c": "mdadm --create /dev/md0 --level=5 --raid-devices=3 /dev/sdb /dev/sdc /dev/sdd", "w": "Creates a RAID 5 array from three disks.", "e": "mdadm --create /dev/md0 --level=5 --raid-devices=3 /dev/sdb /dev/sdc /dev/sdd", "y": "Naya RAID banate waqt; baad me config file me save karna zaruri hai."},
+    {"c": "mdadm /dev/md0 --fail /dev/sdb", "w": "Marks a disk as failed, useful for testing or before removal.", "e": "mdadm /dev/md0 --fail /dev/sdb", "y": "Replacement se pehle disk ko array se hatane ke liye."},
+    {"c": "mdadm /dev/md0 --remove /dev/sdb", "w": "Removes a failed or unwanted disk from the array.", "e": "mdadm /dev/md0 --remove /dev/sdb", "y": "Kharab disk nikal ke nayi lagane ke liye."},
+    {"c": "mdadm /dev/md0 --add /dev/sdb", "w": "Adds a disk to the array; a spare joins and the array rebuilds.", "e": "mdadm /dev/md0 --add /dev/sdb", "y": "Nayi disk lagane ke baad rebuild shuru karne ke liye."},
+    {"c": "mdadm --detail --scan", "w": "Prints array definitions in the format used by mdadm.conf.", "e": "mdadm --detail --scan >> /etc/mdadm.conf", "y": "Reboot ke baad array apne aap assemble ho, iske liye config save karna."},
+    {"c": "lsblk -o NAME,SIZE,TYPE", "w": "Lists disks and their RAID or LVM layering.", "e": "lsblk -o NAME,SIZE,TYPE", "y": "Kaunsi disk kis array ka hissa hai, ye samajhne ke liye."}
+  ],
+  "qa": [
+    {"q": "What is RAID and what does it not protect against?", "a": "RAID combines multiple disks into one logical device for performance, redundancy or both. It protects against a disk failure. It does not protect against accidental deletion, filesystem corruption, ransomware or a lost server, so RAID is never a replacement for backups.", "lv": "Basic"},
+    {"q": "Compare RAID 0, 1, 5 and 10.", "a": "RAID 0 stripes with no redundancy: fastest and full capacity, but one disk loss loses everything. RAID 1 mirrors, so capacity is halved and one disk can fail. RAID 5 stripes with single parity, needs at least three disks, survives one failure and loses one disk of capacity. RAID 10 mirrors and stripes, needs at least four disks, survives one failure per mirror pair, gives good speed and uses half the capacity.", "lv": "Intermediate"},
+    {"q": "Why is RAID 5 risky with large disks?", "a": "During a rebuild the array is degraded, and rebuilding a multi-terabyte disk can take many hours or days. If a second disk fails in that window the array is lost. RAID 5 also has a write hole and slow parity writes, which is why RAID 6 or RAID 10 is preferred for large modern disks.", "lv": "Advanced"},
+    {"q": "What does [UU] mean in /proc/mdstat?", "a": "Each U is one member disk in a healthy state. [UU] means both disks are up. [_U] or [U_] means one disk is missing or failed and the array is degraded, and a rebuild shows a progress percentage.", "lv": "Intermediate"},
+    {"q": "How do you replace a failed disk in a RAID 1 array?", "a": "Confirm which disk failed with mdadm --detail, mark it failed, remove it with mdadm /dev/md0 --remove /dev/sdb, physically replace it, then add the new disk with mdadm /dev/md0 --add /dev/sdb. The array rebuilds automatically and /proc/mdstat shows progress.", "lv": "Intermediate"},
+    {"q": "What is a hot spare?", "a": "A disk attached to the array but not used, which the controller or mdadm automatically brings in when a member fails. It shortens the degraded window, especially useful on servers nobody visits at night.", "lv": "Intermediate"},
+    {"q": "What is the difference between hardware and software RAID?", "a": "Hardware RAID runs on a controller card with its own cache and battery backup, and the OS sees a single disk; it costs money but uses no host CPU. Software RAID is implemented by the kernel through mdadm, is free and portable, and uses a little CPU and RAM.", "lv": "Basic"},
+    {"q": "Which RAID level would you choose for a database and why?", "a": "RAID 10, because databases do many small random writes; RAID 10 has no parity calculation, fast writes and can lose one disk per mirror. RAID 5 would be slower on writes and slower to rebuild.", "lv": "Advanced"},
+    {"q": "How do you make a RAID array come back after a reboot?", "a": "Save the array definition with mdadm --detail --scan into /etc/mdadm/mdadm.conf (or /etc/mdadm.conf on RHEL), then rebuild the initramfs with update-initramfs -u on Debian or dracut -f on RHEL, so the array assembles at boot.", "lv": "Advanced"},
+    {"q": "Can you put LVM on top of RAID?", "a": "Yes, and it is common: create the mdadm array, then pvcreate on /dev/md0, build a VG on it and slice LVs. This gives RAID redundancy underneath and LVM flexibility above. The reverse, RAID on top of LVs, is unusual and fragile.", "lv": "Advanced"}
+  ],
+  "mcq": [
+    {"q": "Which RAID level needs at least three disks and survives one failure?", "o": ["RAID 0", "RAID 1", "RAID 5", "RAID 10"], "a": 2, "e": "RAID 5 stripes data with one parity block per stripe."},
+    {"q": "Which RAID level gives no redundancy at all?", "o": ["RAID 0", "RAID 1", "RAID 5", "RAID 6"], "a": 0, "e": "RAID 0 is pure striping; any disk loss loses the array."},
+    {"q": "How much usable capacity does RAID 1 give from two 1 TB disks?", "o": ["2 TB", "1 TB", "1.5 TB", "500 GB"], "a": 1, "e": "RAID 1 mirrors, so you get the size of one disk."},
+    {"q": "Which file shows live software RAID status?", "o": ["/proc/mdstat", "/etc/mdadm.conf", "/var/log/raid.log", "/proc/raid"], "a": 0, "e": "/proc/mdstat is the kernel's live view of md arrays."},
+    {"q": "Which command adds a replacement disk to /dev/md0?", "o": ["mdadm /dev/md0 --add /dev/sdb", "mdadm /dev/md0 --create /dev/sdb", "mdadm --grow /dev/md0", "mdadd /dev/md0 /dev/sdb"], "a": 0, "e": "--add puts the disk in as a spare and the array rebuilds."},
+    {"q": "What does [U_] in /proc/mdstat indicate?", "o": ["Array is rebuilding normally", "One member disk is missing or failed", "Array is read-only", "Array uses two parity disks"], "a": 1, "e": "U means up; _ means a member is down, so the array is degraded."},
+    {"q": "Is RAID a backup?", "o": ["Yes, it copies data to a second disk", "No, it only protects against disk failure", "Yes, if you use RAID 6", "Only for RAID 10"], "a": 1, "e": "RAID has no history: deleted or corrupted data is mirrored as well."},
+    {"q": "Which RAID level needs at least four disks and tolerates two failures?", "o": ["RAID 5", "RAID 6", "RAID 10", "RAID 1"], "a": 1, "e": "RAID 6 uses two parity blocks, so two disks can fail."},
+    {"q": "Which tool manages software RAID on Linux?", "o": ["mdadm", "lvmd", "raidctl", "dmraid only"], "a": 0, "e": "mdadm creates, inspects and repairs md arrays."},
+    {"q": "For a database server, which RAID level is usually recommended?", "o": ["RAID 0", "RAID 5", "RAID 10", "RAID 6"], "a": 2, "e": "RAID 10 avoids parity write cost and tolerates one disk per mirror."}
+  ]
+}
