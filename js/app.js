@@ -5,13 +5,28 @@
   var TOPICS = C.topics;
   var BY = {};
   TOPICS.forEach(function (t) { BY[t.id] = t; });
-  var LS = "linuxprep.v1";
+  var LS = "linuxprep.v2";
+  var OLD_LS = "linuxprep.v1";
   var DEF = { theme: null, answered: {}, seen: {}, bookmarks: [], last: null };
 
   function load() {
     try {
       var raw = localStorage.getItem(LS);
-      if (!raw) return JSON.parse(JSON.stringify(DEF));
+      if (!raw) {
+        // v1 stored a tapped option index, and v1.0.1 reorders every question's options,
+        // so old answers would point at the wrong option. Keep bookmarks, theme and the
+        // last topic; drop the answered map and the read markers.
+        var legacy = localStorage.getItem(OLD_LS);
+        if (legacy) {
+          var old = JSON.parse(legacy), carried = JSON.parse(JSON.stringify(DEF));
+          carried.theme = old.theme || null;
+          carried.bookmarks = Array.isArray(old.bookmarks) ? old.bookmarks : [];
+          carried.last = old.last || null;
+          try { localStorage.setItem(LS, JSON.stringify(carried)); } catch (e) {}
+          return carried;
+        }
+        return JSON.parse(JSON.stringify(DEF));
+      }
       var s = JSON.parse(raw);
       Object.keys(DEF).forEach(function (k) { if (s[k] === undefined) s[k] = DEF[k]; });
       return s;
