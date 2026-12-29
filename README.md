@@ -44,9 +44,9 @@ Dark theme: ![Dark](screenshots/08-dark.png)
 
 ## Download the Android app
 
-**[linux-prep-1.0.0.apk](https://github.com/AKASH991833/linux-sysadmin-prep-app/releases/download/v1.0.0/linux-prep-1.0.0.apk)** (265 KB) - open the link on the phone, download, and tap the file to install. Android may ask you to allow installs from this source; the app itself requests **no permissions at all** (the manifest has no `uses-permission` entries, not even INTERNET), so it cannot send anything anywhere.
+**[linux-prep-1.0.1.apk](https://github.com/AKASH991833/linux-sysadmin-prep-app/releases/download/v1.0.1/linux-prep-1.0.1.apk)** (269 KB) - open the link on the phone, download, and tap the file to install. Android may ask you to allow installs from this source; the app itself requests **no permissions at all** (the manifest has no `uses-permission` entries, not even INTERNET), so it cannot send anything anywhere.
 
-- Package `com.akash.linuxprep`, version 1.0.0 (versionCode 1)
+- Package `com.akash.linuxprep`, version 1.0.1 (versionCode 2)
 - minSdk 21 (Android 5.0 and newer), targetSdk 33
 - Signed with a release keystore; APK signature schemes v1, v2 and v3 all verify
 - Runs the same offline build as the web app: the whole site is bundled in the APK and served to the WebView from a local secure origin, so progress is saved on the device
@@ -76,7 +76,13 @@ node tools/test-ui.js        # scripted headless-Chrome smoke test (needs a loca
 
 ## Tests
 
-`tools/test-ui.js` drives the real app in headless Chrome and checks the home list, the learn breakdown, bookmark persistence, MCQ correct-answer marking and explanation, progress surviving a reload, the practice flow, the progress page, the saved list, search results, the dark-mode toggle, and that all 21 topics render in all three tabs. Result: 18/18 pass, zero JS errors.
+`tools/test-ui.js` drives the real app in headless Chrome and checks the home list, the learn breakdown, bookmark persistence, MCQ correct-answer marking and explanation, progress surviving a reload, the practice flow, the progress page, the saved list, search results, the dark-mode toggle, and that all 21 topics render in all three tabs. Result: 22/22 pass, zero JS errors.
+
+## Answer key
+
+Options are shuffled once at build time with a fixed seed, and each question's correct answer is placed in the least-used position, so the key comes out balanced: A 53, B 52, C 53, D 52 out of 210. `tools/build-data.js` refuses to publish if any position drifts outside 20% of an even split, or if the correct option is the strictly longest string more than 33% of the time (it is 30%, median length gap 3 characters). `tools/check-distribution.js` prints the numbers.
+
+Saved answers from 1.0.0 are cleared on upgrade, because reordering options would point old taps at the wrong answer. Bookmarks and the theme carry over.
 
 ## Stack
 
